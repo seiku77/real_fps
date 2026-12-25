@@ -22,12 +22,12 @@ class War extends Mode {
   up() { return this.mates.filter(m => !m.dead); }
   get stage() { return this.stages[this.no]; }
   begin() {
-    const g = this.g, L = this.L = g.level; L.open(false); L.sail(1); g.arms.wear(SIDES[this.me].cloth); this.pyre = (this.few ? [[-58, 26]] : [[-58, 26], [52, 44], [-20, -78]]).map(([x, z]) => V(x, max(.2, L.h(x, z)) + .5, z)); g.mod.wind = by(g, 2, 1, 0); for (const w of Object.values(g.arms.w)) w.reserve = Math.round(w.reserve * 1.5); this.score = 0; this.shT = 3; this.setup(); const K = War.keep, k = this.constructor.key; if (!g.again) delete K[k]; const s = K[k] || 0; if (s > 0) { this.resume(s); this.to(s); this.say('途中から再開', this.stage.sub, 4.5); } else this.arrive(); if (g.vr.on) g.vr.turned();
+    const g = this.g, L = this.L = g.level; L.open(false); L.sail(1); g.arms.wear(SIDES[this.me].cloth); g.mod.wind = by(g, 2, 1, 0); for (const w of Object.values(g.arms.w)) w.reserve = Math.round(w.reserve * 1.5); this.score = 0; this.shT = 3; this.setup(); const K = War.keep, k = this.constructor.key; if (!g.again) delete K[k]; const s = K[k] || 0; if (s > 0) { this.resume(s); this.to(s); this.say('途中から再開', this.stage.sub, 4.5); } else this.arrive(); if (g.vr.on) g.vr.turned();
   }
   stand(x, z, yaw) { const P = this.g.player; P.pos.set(x, this.L.h(x, z), z); P.vel.set(0, 0, 0); P.yaw = yaw; P.pitch = 0; P.head.copy(P.pos).setY(P.pos.y + 1.66); }
   to(n) { this.no = n; const s = this.stage; this.T = 0; if (n > 0) War.keep[this.constructor.key] = n; for (const m of this.marks) m.remove(); this.marks = []; this.goalM = s.mark ? this.mark(s.mark[0], V(s.mark[1], this.L.h(s.mark[1], s.mark[2]), s.mark[2]), 1.9) : null; this.say(s.name, s.sub, 5); this.radio(); if (n > 0) { this.g.resupply(); this.g.hud.feed('弾薬を補給'); } s.on?.call(this); }
   /** only a few opponents are left of those who are still to be beaten */
-  last() { const n = this.rest ?? this.left; return n !== undefined && n <= 3; }
+  last() { const n = this.rest ?? this.left; return n !== undefined && (n <= 3 || this.stale > 10); }
   /** the places where defenders stand along a trench */
   places(L, step = 3.4) { const F = this.L.plan, out = []; let left = step / 2; for (let i = 1; i < L.length; i++) { const [ax, az] = L[i - 1], [bx, bz] = L[i], l = hypot(bx - ax, bz - az); while (left < l) { const x = ax + (bx - ax) * left / l, z = az + (bz - az) * left / l; if (!F.bunkers.some(b => abs(b.x - x) < 5.8 && abs(b.z - z) < 5.5) && !F.pits.some(p => hypot(p.x - x, p.z - z) < 3)) out.push(V(x, this.L.h(x, z), z)); left += step; } left -= l; } return out; }
   // ---------- machine guns
@@ -50,11 +50,12 @@ class War extends Mode {
   /** somewhere the player does not see, on the side his own people come from */
   behind() { const g = this.g, P = g.player, L = this.L, s = this.me === 'us' ? 1 : -1, S = this.me === 'us' ? [...L.lee] : L.back; for (let i = 0; i < 60; i++) { const p = pick(S), d = p.distanceTo(P.pos), f = (p.z - P.pos.z) * s; if (f < 4 || d < 13 || d > 48) continue; if (g.camDir(t1).dot(t2.subVectors(p, P.pos)) < 0 || L.blocked(P.head, t2.copy(p).setY(p.y + 1.2))) return p.clone(); } return null; }
   /** something burns in the distance: black smoke that leans with the wind */
-  smoke(dt) { if ((this.smT = (this.smT ?? 0) - dt) > 0) return; this.smT = .34; for (const p of this.pyre) this.g.fx.part({ p: p.clone().add(V(rnd(-.6, .6), rnd(0, .5), rnd(-.6, .6))), v: V(rnd(.7, 1.2), rnd(3.2, 4.4), rnd(-.3, .3)), s: rnd(1.1, 1.7), life: rnd(7, 10), c: [.022, .020, .019], a: rnd(.5, .75), grow: 4.2, drag: .16, g: -.05 }); }
   update(dt) {
-    const g = this.g; this.T += dt; this.smoke(dt); this.silence(dt); this.fall(dt); for (const m of this.mates) m.update(dt); const d = this.mates.filter(m => m.dead && m.deadT > 6); if (d.length > (this.few ? 4 : 8)) { const e = d.find(m => t1.subVectors(m.pos, g.player.pos).dot(g.camDir(t2)) < 0 || m.pos.distanceTo(g.player.pos) > 45); if (e) { e.remove(); this.mates.splice(this.mates.indexOf(e), 1); } } this.tidy(this.few ? 5 : 9);
+    const g = this.g; this.T += dt; this.rumble(dt); this.silence(dt); this.fall(dt); for (const m of this.mates) m.update(dt); const d = this.mates.filter(m => m.dead && m.deadT > 6); if (d.length > (this.few ? 4 : 8)) { const e = d.find(m => t1.subVectors(m.pos, g.player.pos).dot(g.camDir(t2)) < 0 || m.pos.distanceTo(g.player.pos) > 45); if (e) { e.remove(); this.mates.splice(this.mates.indexOf(e), 1); } } this.tidy(this.few ? 5 : 9);
     if (this.over !== undefined) { if ((this.over -= dt) <= 0) g.finish(true); return; } this.stage?.run?.call(this, dt);
   }
+  /** the rest of the front: guns and machine guns far away on both sides */
+  rumble(dt) { if ((this.rumT = (this.rumT ?? 2) - dt) > 0) return; const P = this.g.player.pos, a = this.g.audio, s = Math.random() < .5 ? -1 : 1, big = Math.random() < .6, p = V(P.x + s * rnd(120, 260), P.y + 5, P.z + rnd(-120, 60)); this.rumT = rnd(1.2, 4.2); if (big) a.play('boom', { pos: p, gain: .5, rate: rnd(.42, .60), ref: 34, wet: .9 }); else for (let i = 0, n = 4 + Math.random() * 9 | 0; i < n; i++) a.play('far*', { pos: p, gain: .22, rate: .9, ref: 30, delay: i * .085, wet: .9 }); }
   win(a, b) { if (this.over !== undefined) return; this.over = 4.5; delete War.keep[this.constructor.key]; for (const m of this.marks) m.off = true; this.say(a, b, 4.5); this.radio(); }
   status() { const s = this.stage; return [s?.name || this.head, s?.info?.call(this) || `味方 ${this.up().length}`]; }
   result(win, acc) { const g = this.g, s = g.stats; return { title: win ? this.won : '戦死', note: NOTE[this.constructor.front], score: s.kills * 100 + s.heads * 50 + this.score + max(0, this.no) * 300 + (win ? 2500 : 0), rows: [['到達', win ? '任務完了' : this.stage?.name || this.head], ['撃破', s.kills], ['命中率', acc + '%'], ['頭部命中', s.heads]] }; }
@@ -90,7 +91,11 @@ class Landing extends War {
   }
   /** the last stand of the defenders: they come back from inland */
   back(dt, total) {
-    if (this.toCome === undefined) { this.toCome = total; this.cameT = 4; } const g = this.g, n = this.alive().length; if (this.toCome > 0 && n < (this.few ? 5 : 8) && (this.cameT -= dt) < 0) { this.cameT = rnd(.4, 1.6); const [x, z] = pick(this.L.plan.rear), p = this.spot(x + rnd(-3, 3), z + rnd(-2, 2)); if (p.distanceTo(g.player.pos) > 16) { this.toCome--; this.foe(this.foeS, p, { job: 'push', lane: g.player.pos.x + rnd(-13, 13), rest: [1.2, 3.6] }); } } this.rest = this.toCome + n; if (this.rest === 0) this.win(...this.fin);
+    if (this.toCome === undefined) { this.toCome = total; this.cameT = 4; } const g = this.g, n = this.alive().length; if (this.toCome > 0 && n < (this.few ? 5 : 8) && (this.cameT -= dt) < 0) { this.cameT = rnd(.4, 1.6); const [x, z] = pick(this.L.plan.rear), p = this.spot(x + rnd(-3, 3), z + rnd(-2, 2)); if (p.distanceTo(g.player.pos) > 16) { this.toCome--; this.foe(this.foeS, p, { job: 'push', lane: g.player.pos.x + rnd(-13, 13), rest: [1.2, 3.6] }); } } this.stale = this.rest === this.toCome + n && !this.toCome ? (this.stale ?? 0) + dt : 0; this.rest = this.toCome + n; if (this.rest === 0) this.win(...this.fin); else if (this.rest < 3 || this.stale > 10) this.flush(dt);
+  }
+  /** the last ones do not hide for ever: they are shown, and come out */
+  flush(dt) {
+    if ((this.lastT = (this.lastT ?? 0) + dt) < 14) return; const P = this.g.player.pos; for (const e of this.alive()) { if (!e.shown) { e.shown = this.mark('敵', e.pos, 2.1); e.job = 'push'; e.lane = P.x + rnd(-6, 6); } } for (const e of this.g.enemies) if (e.shown) { e.shown.at.set(e.pos.x, e.pos.y + 2.1, e.pos.z); if (e.dead) e.shown.off = true; }
   }
 }
 /** out of the boat first, then the map of walkable ground counts */
