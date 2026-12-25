@@ -20,7 +20,7 @@ const store = { get() { try { return JSON.parse(localStorage.getItem('real_fps')
 
 export class Game {
   constructor() {
-    const mobile = matchMedia('(pointer: coarse)').matches; this.set = { sens: 1, vol: .8, quality: 'auto', diff: 'normal', invert: false, adsToggle: false, vrEasy: true, vrTurn: 'snap', vrVignette: true, best: {}, ...store.get() }; this.set.loadout = clean(this.set.loadout); this.laserOn = true;
+    const mobile = matchMedia('(pointer: coarse)').matches; this.set = { sens: 1, vol: .8, quality: 'auto', diff: 'normal', invert: false, adsToggle: false, vrAuto: false, vrTurn: 'snap', vrVignette: true, best: {}, ...store.get() }; this.set.loadout = clean(this.set.loadout); this.laserOn = true;
     this.state = 'load'; this.mode = 'ops'; this.time = 0; this.frame = 0; this.enemies = []; this.waves = 6; this.wave = 0; this.queue = 0; this.ev = 1.7; this.indoor = 0; this.torch = false; this.mobile = mobile; this.stats = {}; this.slow = 1;
     this.gfx = new Gfx($('#view')); this.audio = new Audio(); this.audio.vol = this.set.vol; this.audio.lite = mobile; this.applyQuality();
   }
