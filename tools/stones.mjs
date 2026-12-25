@@ -1,0 +1,13 @@
+// Thins scanned stones (Poly Haven, CC0) and packs them into assets/scan/stones.bin + stones.json. usage: node stones.mjs <folder of models> <meshoptimizer module>
+import { readFileSync, writeFileSync } from 'node:fs'; const [, , dir, lib] = process.argv, { MeshoptSimplifier: S } = await import(lib); await S.ready; S.useExperimentalFeatures = true;
+const OUT = new URL('../assets/scan/', import.meta.url).pathname, bufs = [], meta = []; let at = 0; const put = a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), o = at; bufs.push(b); at += b.length; const p = (4 - at % 4) % 4; if (p) { bufs.push(Buffer.alloc(p)); at += p; } return o; };
+for (const [name, tris, few] of [['namaqualand_boulder_05', 1800, 500], ['namaqualand_boulder_02', 1800, 500], ['namaqualand_boulder_04', 1800, 500], ['namaqualand_stones_01', 170, 40]]) {
+  const g = JSON.parse(readFileSync(`${dir}/${name}/${name}.gltf`)), bin = readFileSync(`${dir}/${name}/${g.buffers[0].uri}`), acc = (i, n, T) => { const a = g.accessors[i], v = g.bufferViews[a.bufferView]; return new T(bin.buffer.slice(bin.byteOffset + (v.byteOffset ?? 0) + (a.byteOffset ?? 0)).slice(0, a.count * n * T.BYTES_PER_ELEMENT)); };
+  for (const m of g.meshes) for (const p of m.primitives) {
+    const P = acc(p.attributes.POSITION, 3, Float32Array), N = acc(p.attributes.NORMAL, 3, Float32Array), U = acc(p.attributes.TEXCOORD_0, 2, Float32Array), I = Uint32Array.from(acc(p.indices, 1, g.accessors[p.indices].componentType === 5125 ? Uint32Array : Uint16Array));
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); } const s = 2 / Math.max(...hi.map((h, k) => h - lo[k])); for (let i = 0; i < P.length; i++) P[i] = (P[i] - (lo[i % 3] + hi[i % 3]) / 2) * s;
+    const lods = [tris, few].map(n => { const [J] = S.simplifyWithAttributes(I, P, 3, N, 3, [.4, .4, .4], null, n * 3, 1); const id = new Map(), v = []; const K = Uint16Array.from(J, i => { let j = id.get(i); if (j === undefined) { id.set(i, j = v.length); v.push(i); } return j; }); return { i: put(K), ni: K.length, p: put(Int16Array.from(v.flatMap(i => [0, 1, 2].map(k => Math.round(P[i * 3 + k] * 32000))))), n: put(Int8Array.from(v.flatMap(i => [0, 1, 2].map(k => Math.round(N[i * 3 + k] * 127))))), u: put(Float32Array.from(v.flatMap(i => [U[i * 2], U[i * 2 + 1]]))), nv: v.length }; });
+    meta.push({ tex: name, size: 2 / s, h: hi[1] - lo[1], lods }); console.log(name, I.length / 3, lods.map(l => [l.ni / 3, l.nv]), (2 / s).toFixed(2));
+  }
+}
+writeFileSync(OUT + 'stones.bin', Buffer.concat(bufs)); writeFileSync(OUT + 'stones.json', JSON.stringify(meta)); console.log(at);

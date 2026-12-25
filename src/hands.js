@@ -1,9 +1,8 @@
 // VR: working the weapon with real hand movements. Magazines are pulled out and pushed in, slides, charging handles and bolts follow the hand.
 import * as THREE from 'three';
-import { frame } from './rig.js';
-import { knobAt, KNOB_O, KNOB_Q } from './weapons.js';
+import { knobAt, KNOB_O, KNOB_Q, FREE } from './weapons.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), { clamp } = THREE.MathUtils, DOWN = V(0, -1, 0);
-const FREE = frame([1, 0, 0], [0, .95, -.32], [0, -.100, .068], -1), REACH = { handle: .10, mag: .11 }, PULL = .045, LIFT_H = .046; // metres of hand travel that free a magazine / turn a bolt fully up
+const REACH = { handle: .10, mag: .11 }, PULL = .045, LIFT_H = .046; // metres of hand travel that free a magazine / turn a bolt fully up
 
 export class Hands {
   constructor(vr) { this.vr = vr; this.g = vr.g; this.dot = new THREE.Mesh(new THREE.SphereGeometry(.0065, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffb450, transparent: true, opacity: .75, depthTest: false, depthWrite: false, toneMapped: false })); this.dot.renderOrder = 40; this.dot.visible = false; this.g.gfx.scene.add(this.dot); this.g.gfx.scope.hide.push(this.dot); this.inv = new THREE.Matrix4(); this.at = { left: V(), right: V() }; this.last = { left: V(), right: V() }; this.lp = V(); this.lq = Q(); this.rp = V(); this.rq = Q(); this.gp = V(); this.gq = Q(); this.mp = V(); this.mq = Q(); this.reset(); }

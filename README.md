@@ -100,6 +100,7 @@ WebXRは **HTTPS** か **localhost** でしか動きません。Meta Quest で�
 ## 素材のライセンス
 
 - テクスチャと空：Poly Haven / ambientCG（CC0、npm `aframe-enviropacks` / `fitout-assets` 経由。後者は `tools/fitout.py` で展開）
+- 戦場の地面・石・コンクリート・麻袋・木板の実写スキャン：Poly Haven（CC0、`tools/scan.py` と `tools/stones.mjs` で加工）
 - 人体の元データ：MakeHuman（CC0）
 - 銃・建物・効果音：このリポジトリの `tools/` で生成
 - ライブラリ：three.js（MIT）、three-mesh-bvh（MIT）
