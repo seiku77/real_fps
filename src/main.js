@@ -38,7 +38,7 @@ export class Game {
   house() { this.bare = false; this.regen = 14; this.hurtK = this.woundK = 1; this.mod = MODS(); }
   get night() { return !!this.gfx.night; }
   /** how far a man can make out the player in the dark */
-  seen(e) { const P = this.player, m = this.m; if (this.torch) return 48; let r = P.crouched ? 7 : P.sprint ? 16 : 11; const lit = m?.fires.some(f => f.p.distanceToSquared(P.pos) < 40); if (lit) r = 27; if (e.lamp) { const a = Math.atan2(P.pos.x - e.pos.x, P.pos.z - e.pos.z) - e.yaw; if (Math.cos(a) > .90) r = Math.max(r, P.crouched ? 14 : 19); } return e.alert ? r * 1.7 + 6 : r; }
+  seen(e) { const P = this.player, m = this.m; if (this.torch) return 48; let r = P.crouched ? 7 : P.sprint ? 16 : 11; const lit = m?.fires.some(f => f.p.distanceToSquared(P.pos) < 40); if (lit) r = 27; if (e.lamp && !(m?.exit && m.exit.distanceToSquared(P.pos) < 16)) { /* the lamps do not reach the corner where he starts */ const a = Math.atan2(P.pos.x - e.pos.x, P.pos.z - e.pos.z) - e.yaw; if (Math.cos(a) > .90) r = Math.max(r, P.crouched ? 14 : 19); } return e.alert ? r * 1.7 + 6 : r; }
   applyQuality() { const q = this.set.quality; this.auto = q === 'auto'; this.gfx.scale = 1; this.gfx.setQuality(q === 'auto' ? (this.mobile ? 0 : 2) : { low: 0, mid: 1, high: 2 }[q] ?? 1); this.perf = { t: 0, n: 0, cool: 3 }; }
   save() { store.put(this.set); }
   async load() {
