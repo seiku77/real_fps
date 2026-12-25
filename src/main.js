@@ -12,6 +12,7 @@ import { Range } from './range.js';
 import { Input } from './input.js';
 import { Hud, fmt } from './hud.js';
 import { VR } from './vr.js';
+import { Look } from './look.js';
 import { Custom } from './custom.js';
 import { clean } from './loadout.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = s => document.querySelector(s), rnd = (a, b) => a + Math.random() * (b - a), { clamp, lerp } = THREE.MathUtils;
@@ -29,12 +30,12 @@ export class Game {
   async load() {
     const g = this.gfx, bar = $('#bar i'), A = new Assets(g.renderer, k => { bar.style.transform = `scaleX(${k})`; }); this.level = new Level();
     const T = (n, o) => A.tex('tex/' + n, o), c = { srgb: true };
-    const [, , sg, sj, wg, hg, clothC, clothN, bootC, fab, gc, gn, go, smoke, decC, decN, glove, slC, slN, ac, an, ao, w2, wc, wn, wo, jg, jc, jn, jo] = await Promise.all([this.level.load(A, g), this.audio.load(A), A.glb('soldier.glb'), A.json('soldier.json'), A.glb('weapons.glb'), A.glb('hands.glb'), T('cloth_c.jpg', c), T('cloth_n.jpg'), T('boot_c.jpg', c), A.set('fabric'), T('gun_c.jpg', c), T('gun_n.jpg'), T('gun_o.jpg'), T('smoke.png', { rep: false }), T('decal_c.png', { srgb: true, rep: false }), T('decal_n.jpg', { rep: false }), A.set('glove'), T('sleeve_c.jpg', c), T('sleeve_n.jpg'), T('att_c.jpg', c), T('att_n.jpg'), T('att_o.jpg'), A.glb('ww2.glb'), T('ww2_c.jpg', c), T('ww2_n.jpg'), T('ww2_o.jpg'), A.glb('jp.glb'), T('jp_c.jpg', c), T('jp_n.jpg'), T('jp_o.jpg')]);
-    g.bakeSunDepth(this.level.geos, this.mobile ? 2048 : 4096); const geo = {}; for (const f of [wg, w2, jg]) f.scene.traverse(o => { if (o.isMesh) { geo[o.name] = o.geometry; o.geometry.userData.set = o.material.name; } }); const tex = { clothC, clothN, bootC, fab, glove, slC, slN };
+    const [, , sg, sj, wg, hg, clothC, clothN, bootC, fab, gc, gn, go, smoke, decC, decN, glove, slC, slN, ac, an, ao, w2, wc, wn, wo, jg, jc, jn, jo, bootN] = await Promise.all([this.level.load(A, g), this.audio.load(A), A.glb('soldier.glb'), A.json('soldier.json'), A.glb('weapons.glb'), A.glb('hands.glb'), T('cloth_c.jpg', c), T('cloth_n.jpg'), T('boot_c.jpg', c), A.set('fabric'), T('gun_c.jpg', c), T('gun_n.jpg'), T('gun_o.jpg'), T('smoke.png', { rep: false }), T('decal_c.png', { srgb: true, rep: false }), T('decal_n.jpg', { rep: false }), A.set('glove'), T('sleeve_c.jpg', c), T('sleeve_n.jpg'), T('att_c.jpg', c), T('att_n.jpg'), T('att_o.jpg'), A.glb('ww2.glb'), T('ww2_c.jpg', c), T('ww2_n.jpg'), T('ww2_o.jpg'), A.glb('jp.glb'), T('jp_c.jpg', c), T('jp_n.jpg'), T('jp_o.jpg'), T('boot_n.jpg')]);
+    this.level.nodes = g.scene.children.filter(o => !o.isLight); g.bakeSunDepth(this.level.geos, this.mobile ? 2048 : 4096); const geo = {}; for (const f of [wg, w2, jg]) f.scene.traverse(o => { if (o.isMesh) { geo[o.name] = o.geometry; o.geometry.userData.set = o.material.name; } }); const tex = { clothC, clothN, bootC, bootN, fab, glove, slC, slN };
     const maps = { gun: { map: gc, normalMap: gn, roughnessMap: go, metalnessMap: go }, att: { map: ac, normalMap: an, roughnessMap: ao, metalnessMap: ao }, ww2: { map: wc, normalMap: wn, roughnessMap: wo, metalnessMap: wo }, jp: { map: jc, normalMap: jn, roughnessMap: jo, metalnessMap: jo } }, gunMat = (amb, view = false, set = 'gun', paint = null) => patchDyn(new THREE.MeshStandardMaterial({ ...maps[set], metalness: 1, roughness: 1, normalScale: new THREE.Vector2(.55, .55) }), { amb, view, paint: !!paint, uniforms: paint || {} });
     this.factory = new SoldierFactory(sg, sj, tex, geo.rifle_lod, gunMat); this.fx = new FX(g, this.level, this.audio, { smoke, decC, decN }, geo, gunMat); this.ball = new Ballistics(this.level, this.fx, this.audio);
     this.arms = new Arms(g, this.level, this.fx, this.audio, this.ball, geo, hg, tex, gunMat, this.set.loadout); g.scope.hide = [this.arms.root]; this.nades = new Grenades(g, this.level, this.fx, this.audio, geo.grenade, gunMat);
-    this.player = new Player(this); this.range = new Range(this); this.input = new Input(this, $('#view'), document.body); this.hud = new Hud(this); this.vr = new VR(this); this.custom = new Custom(this); this.menuSetup();
+    this.player = new Player(this); this.range = new Range(this); this.input = new Input(this, $('#view'), document.body); this.hud = new Hud(this); this.look = new Look(this); this.vr = new VR(this); this.custom = new Custom(this); this.menuSetup();
     // two sentries give the title screen some life and keep every shader variant compiled
     this.extras = [[-.9, 24.6, -.35, 0], [2.3, 22.4, .5, .0]].map(([x, z, y, a]) => { const s = this.factory.make(new THREE.Color(1, 1, 1)); s.root.position.set(x, 0, z); s.root.rotation.y = y; s.aim = a; this.level.sampleAmb(V(x, 1.1, z), s.amb.value); g.scene.add(s.root); return s; });
     addEventListener('resize', () => g.resize()); this.fx.muzzle(V(0, -5, 0), DOWN); this.menuCam(0); this.sunFollow(); try { await g.renderer.compileAsync(g.scene, g.camera); } catch { /* falls back to lazy compile */ }
@@ -48,7 +49,7 @@ export class Game {
     this.audio.start(); this.mode = mode; this.clear(); this.player.reset(); this.arms.reset(); this.wave = 0; this.queue = 0; this.next = 4; this.stats = { shots: 0, hits: 0, heads: 0, kills: 0, time: 0 }; this.go('play'); if (!this.vr.on) this.input.lock(); this.gfx.fx.dead = 0; this.slow = 1;
     if (mode === 'range') { this.range.start(); for (const w of Object.values(this.arms.w)) w.reserve = w.d.long ? 600 : 200; this.hud.msg('射撃訓練', '90秒間、立ち上がる鋼板を撃ち倒してください'); } else { this.range.show(false); this.hud.msg('第七廃工廠', '敷地内の武装勢力をすべて排除してください', 4); this.audio.play('radio*', { gain: .5, vary: 0 }); }
   }
-  clear() { this.enemies.forEach(e => e.remove()); this.enemies = []; this.ball.list.length = 0; this.nades.clear(); this.fx.clear(); this.hud.clear(); this.throwT = -1; this.input.crouchT = false; }
+  clear() { this.enemies.forEach(e => e.remove()); this.enemies = []; this.ball.list.length = 0; this.nades.clear(); this.fx.clear(); this.look.clear(); this.hud.clear(); this.throwT = -1; this.input.crouchT = false; }
   pause() { if (this.state === 'play') this.go('pause'); }
   resume() { if (this.state !== 'pause') return; this.audio.start(); this.go('play'); if (!this.vr.on) this.input.lock(); }
   toMenu() { this.clear(); this.range.show(false); this.gfx.fx.dead = 0; this.go('menu'); }
@@ -120,9 +121,9 @@ export class Game {
     else if (this.state === 'custom') this.custom.update(real);
     else if (this.state === 'menu') { if (!this.vr.on) this.menuCam(this.clock); this.extras.forEach((s, i) => { s.update(real); s.turn = 0; }); }
     if (this.state !== 'play') { this.gfx.scope.on = false; if (this.arms.spot) this.arms.spot.visible = false; }
-    if (this.state !== 'pause' && this.state !== 'custom') { this.range.update(dt); this.fx.update(dt, g.camera); }
+    if (this.state !== 'pause' && this.state !== 'custom') { this.range.update(dt); this.fx.update(dt, g.camera); this.look.update(dt, this.state === 'menu' ? this.extras : this.enemies.map(e => e.s)); }
     const F = g.fx, low = play && !this.player.dead ? clamp((45 - this.player.hp) / 45, 0, 1) * .5 : 0; F.hurt += (low - F.hurt) * (1 - Math.exp(-real * 2.2)); F.dead += ((this.player.dead && (play || this.state === 'over') ? 1 : 0) - F.dead) * (1 - Math.exp(-real * 2)); if (!play) F.ads = 0;
-    this.sunFollow(); if (this.frame % 10 === 1) this.level.cull(g.camera.getWorldPosition(t1), this.vr.on || g.quality < 1); if (this.frame % 4 === 1 || this.frame < 4) this.adapt(real * 4, this.frame < 4 || this.lastState !== this.state); this.lastState = this.state; this.audio.listener(g.camera); if (play && !this.vr.on) this.hud.update(real); this.vr.end(real); g.render(real, this.clock);
+    this.sunFollow(); if (this.frame % 10 === 1) this.level.cull(g.camera.getWorldPosition(t1), this.vr.on || g.quality < 1); if (this.vr.on && this.frame % 30 === 2) this.look.near(g.camera.getWorldPosition(t1)); if (this.frame % 4 === 1 || this.frame < 4) this.adapt(real * 4, this.frame < 4 || this.lastState !== this.state); this.lastState = this.state; this.audio.listener(g.camera); if (play && !this.vr.on) this.hud.update(real); this.vr.end(real); g.render(real, this.clock);
   }
 }
 const game = window.game = new Game();

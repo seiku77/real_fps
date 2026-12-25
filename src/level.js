@@ -44,9 +44,9 @@ export class Level {
     for (let f = 0; f < 6; f++) { let r = 0, g = 0, B = 0; for (let c = 0; c < 8; c++) { const w = (c & 1 ? a : 1 - a) * (c & 2 ? b : 1 - b) * (c & 4 ? fz : 1 - fz); if (w < 1e-4) continue; const i = (((k + (c >> 2)) * ny + iy + ((c >> 1) & 1)) * nx + ix + (c & 1)) * 18 + f * 3; r += this.probe[i] * w; g += this.probe[i + 1] * w; B += this.probe[i + 2] * w; } out[f].set(r, g, B); } return out;
   }
   addSky(scene, tex) {
-    const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: tex }, uSunDir: G.uSunDir }, vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; gl_Position.z=p.w*.99999; }', fragmentShader: `varying vec3 d; uniform sampler2D t; uniform vec3 uSunDir;
+    const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: tex }, uSunDir: G.uSunDir, uCap: G.uCap }, vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; gl_Position.z=p.w*.99999; }', fragmentShader: `varying vec3 d; uniform sampler2D t; uniform vec3 uSunDir; uniform float uCap;
       void main(){ vec3 n=normalize(d); vec2 uv=vec2(atan(n.z,n.x)*.15915494+.5, acos(clamp(n.y,-1.,1.))*.31830989/.5625); vec3 c=textureGrad(t,vec2(uv.x,min(uv.y,.999)),vec2(0),vec2(0)).rgb; float L=dot(c,vec3(.33)); c=c*(.72+1.5*L*L); float s=max(dot(n,uSunDir),0.); c+=vec3(1.,.88,.68)*(pow(s,900.)*14.+smoothstep(.99988,.99996,s)*260.+pow(s,60.)*.5);
-      float h=exp(-max(n.y,0.)*9.); c=mix(c, vec3(.36,.41,.47)*.95+vec3(1.,.80,.55)*pow(s,6.)*.35, h*.42); gl_FragColor=vec4(c,1.);
+      float h=exp(-max(n.y,0.)*9.); c=mix(c, vec3(.36,.41,.47)*.95+vec3(1.,.80,.55)*pow(s,6.)*.35, h*.42); gl_FragColor=vec4(c,uCap>.5?300.:1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });

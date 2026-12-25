@@ -52,7 +52,8 @@ WebXRは **HTTPS** か **localhost** でしか動きません。Meta Quest で�
 | `src/loadout.js` `src/custom.js` | 部品の一覧と性能への影響、カスタマイズ画面 |
 | `src/enemy.js` | 敵AI：視覚と聴覚、遮蔽、制圧、回り込み |
 | `src/rig.js` | 兵士の動作生成とラグドール |
-| `src/vr.js` | WebXR |
+| `src/look.js` | 水たまりの映り込み、光の筋とほこり、足元の陰、血痕（全画面処理なしで動くのでVRでも出る） |
+| `src/vr.js` `src/hands.js` | WebXR、手による装填とボルト操作 |
 | `tools/*.py` | テクスチャ・地形・銃・兵士・効果音の生成（Blender の `bpy` を使用） |
 
 テスト（サーバー起動中に実行。`npm i` と Playwright が必要）：`npm test`

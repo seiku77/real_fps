@@ -1,15 +1,16 @@
 // Renderer, lighting model (baked GI + baked/real-time sun), post-processing.
 import * as THREE from 'three';
-const C = THREE.ShaderChunk;
+const C = THREE.ShaderChunk, { clamp } = THREE.MathUtils;
 export const SUN_COLOR = new THREE.Color(5.3, 4.25, 2.70);
 
 // uniforms shared by every patched material
 export const G = {
   tNoise: { value: null }, tLmInd: { value: null }, tLmSun: { value: null }, tSunDepth: { value: null }, uSunMat: { value: new THREE.Matrix4() },
   uSunDir: { value: new THREE.Vector3(.672, .558, .487) }, uTime: { value: 0 }, uFog: { value: 1 }, uVMProj: { value: new THREE.Matrix4() }, uIsVM: { value: 1 }, uSunTexel: { value: 1 / 4096 }, uSSR: { value: 0 }, tScope: { value: null },
+  uCap: { value: 0 }, uProbe: { value: 0 }, tPr0: { value: null }, tPr1: { value: null }, uPr0: { value: new THREE.Vector3() }, uPr1: { value: new THREE.Vector3() }, // puddle pictures, see look.js
 };
 const PARS = /* glsl */`
-varying vec3 vWP; uniform sampler2D tNoise; uniform vec3 uSunDir; uniform float uFog, uTime;
+varying vec3 vWP; uniform sampler2D tNoise; uniform vec3 uSunDir; uniform float uFog, uTime, uCap;
 float lumi(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
 vec3 haze(vec3 c, vec3 wp){
   vec3 d = wp - cameraPosition; float l = length(d); d /= max(l,1e-4);
@@ -17,7 +18,18 @@ vec3 haze(vec3 c, vec3 wp){
   float f = (1.-exp(-l*.0026*hd))*uFog; float s = max(dot(d,uSunDir),0.);
   return mix(c, vec3(.36,.41,.47)*.62 + vec3(1.,.80,.55)*(pow(s,6.)*.30+pow(s,40.)*.25), f);
 }`;
-const OPAQUE = `#include <opaque_fragment>\n gl_FragColor.rgb = haze(gl_FragColor.rgb, vWP);`;
+// reflection from a cube picture taken over the puddle: its alpha holds distances, so the ray is followed to the surface it really meets
+const PROBE = `
+vec4 prCube(vec3 d, float w){ return w<.5 ? textureCube(tPr0,d) : textureCube(tPr1,d); }
+vec3 puddle(vec3 p, vec3 r){ vec3 a=p-uPr0, b=p-uPr1; float w=step(dot(b.xz,b.xz),dot(a.xz,a.xz)); vec3 o=w<.5?a:b; float l=prCube(r,w).a; for(int i=0;i<3;i++){ vec3 q=normalize(o+r*l); l=max(dot(q*prCube(q,w).a-o,r),.05); } return min(prCube(normalize(o+r*l),w).rgb,vec3(14.)); }
+`;
+// the grading of the full-screen pass as a tone mapping curve, for the headset where that pass does not run. toneMappingExposure carries two numbers: floor = shadow lift * 100, fraction = exposure / 64
+C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 v ) {
+  float lf=floor(toneMappingExposure)*.01, L; v*=fract(toneMappingExposure)*64.; L=dot(v,vec3(.2126,.7152,.0722)); float k=1.+lf*2.2*exp(-L*7.); v=max(mix(vec3(L)*k,v*k,1.05)-.004,0.);
+  v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v; v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081); v=clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);
+  v=pow(v,vec3(1./2.2)); v=mix(v,v*v*(3.-2.*v),.30); v*=mix(vec3(1.02,1.,.965),vec3(.975,1.,1.03),1.-v); v=clamp(v,0.,1.); return mix(v/12.92,pow((v+.055)/1.055,vec3(2.4)),step(.04045,v)); }`);
+if (!C.tonemapping_pars_fragment.includes('uSunDir') && !C.tonemapping_pars_fragment.includes('lf=floor')) throw new Error('tone mapping patch target missing');
+const OPAQUE = `#include <opaque_fragment>\n gl_FragColor.rgb = haze(gl_FragColor.rgb, vWP); if(uCap>.5) gl_FragColor.a = min(length(vWP-cameraPosition),300.);`;
 const VPARS = `varying vec3 vWP;\n`;
 const WPOS = /* glsl */`#include <project_vertex>
 { vec4 wp_ = vec4(transformed,1.);
@@ -36,7 +48,7 @@ export function patchLevel(mat, { tint = false, ground = false, uniforms = {}, g
     s.vertexShader = swap(VPARS + 'attribute vec2 uv1_; varying vec2 vLm;\n' + s.vertexShader, [['#include <project_vertex>', WPOS + '\n vLm = uv1_;']]);
     let f = s.fragmentShader;
     f = swap(f, [
-      ['#include <common>', '#include <common>\n' + PARS + 'varying vec2 vLm; uniform sampler2D tLmInd, tLmSun; float gAO = 1.; float gSunVis; float gWet = 0.;' + (ground ? 'uniform sampler2D tMask, tC1, tN1, tC2, tN2; uniform float uSSR; vec3 gW;' : '')],
+      ['#include <common>', '#include <common>\n' + PARS + 'varying vec2 vLm; uniform sampler2D tLmInd, tLmSun; float gAO = 1.; float gSunVis; float gWet = 0.;' + (ground ? 'uniform sampler2D tMask, tC1, tN1, tC2, tN2; uniform float uSSR, uProbe; uniform samplerCube tPr0, tPr1; uniform vec3 uPr0, uPr1; vec3 gW;' + PROBE : '')],
       ['#include <map_fragment>', ground ? /* glsl */`
         vec3 mk = texture2D(tMask, vec2(vWP.x+36., vWP.z+36.)/72.).rgb; vec2 w0 = vWP.xz;
         vec4 nz = texture2D(tNoise, w0*.021), nz2 = texture2D(tNoise, w0*.13+.3);
@@ -67,8 +79,8 @@ export function patchLevel(mat, { tint = false, ground = false, uniforms = {}, g
         vec3 dn = (vec4(normal - nonPerturbedNormal,0.)*viewMatrix).xyz;
         lmI *= clamp(1. + dot(dn, vec3(.40,.85,.30))*.95, .35, 1.9)*gAO;
         irradiance += lmI;
-        radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness)*clamp(lumi(lmI)*1.05,0.,1.15)*mix(1.,gAO,.7)${ground ? '*(1.-gWet*uSSR)' : ''};`],
-      ['#include <opaque_fragment>', OPAQUE + (ground ? '\n gl_FragColor.a = 1.-gWet*uSSR;' : '')], ['#include <fog_fragment>', '']]);
+        radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness)*clamp(lumi(lmI)*1.05,0.,1.15)*mix(1.,gAO,.7)${ground ? '*(1.-gWet*max(uSSR,uProbe))' : ''};${ground ? '\n if(uProbe>.5 && gWet>.02){ vec2 rp=texture2D(tNoise,vWP.xz*.35+uTime*.013).rg+texture2D(tNoise,vWP.zx*.61-uTime*.017).gb-1.; vec3 pr=reflect(normalize(vWP-cameraPosition),normalize(vec3(rp.x*.035,1.,rp.y*.035))); pr.y=max(pr.y,.01); radiance += gWet*puddle(vWP,normalize(pr)); }' : ''}`],
+      ['#include <opaque_fragment>', OPAQUE + (ground ? '\n if(uCap<.5) gl_FragColor.a = 1.-gWet*uSSR;' : '')], ['#include <fog_fragment>', '']]);
     s.fragmentShader = f;
   };
   mat.customProgramCacheKey = () => `lvl${+tint}${+ground}${grime}`; mat.vertexColors = !ground; return mat;
@@ -108,7 +120,7 @@ const FS = (body, uniforms, defines = {}) => new THREE.ShaderMaterial({ uniforms
 export class Gfx {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.info.autoReset = false;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.CustomToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(72, 1, .03, 260); this.camera.rotation.order = 'YXZ';
     this.sun = new THREE.DirectionalLight(SUN_COLOR, 1); this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target);
     const sc = this.sun.shadow; sc.mapSize.set(2048, 2048); Object.assign(sc.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 }); sc.bias = -.0006; sc.normalBias = .02; sc.radius = 2;
@@ -157,7 +169,7 @@ export class Gfx {
        float L=dot(col,vec3(.2126,.7152,.0722)); col=mix(col,vec3(L),clamp(hurt*.55+dead*.85,0.,1.)); col*=1.+lift*2.2*exp(-L*7.); col=max(mix(vec3(L)*(1.+lift*2.2*exp(-L*7.)),col,1.05)-.004,0.);
        col=aces(col*1.0); col=pow(col,vec3(1./2.2)); col=mix(col,col*col*(3.-2.*col),.36); col*=mix(vec3(1.02,1.,.965),vec3(.975,1.0,1.03),1.-col);
        col=mix(col,vec3(.32,.012,.008),smoothstep(.12,.62,r2)*hurt*.7); col*=1.-dead*.55;
-       col+=(h(uv*917.+fract(time)*31.)-.5)*(.017-.009*L); gl_FragColor=vec4(col,1.); }`, u({ tScene: null, tBloom: null, tVol: null, tDepth: null, px: px(), expo: 1, lift: 0, dof: 0, lens: new THREE.Vector3(), hurt: 0, ads: 0, dead: 0, time: 0, vol: 1, nf: px(), iVP: new THREE.Matrix4(), VP: new THREE.Matrix4(), cam: new THREE.Vector3(), ssr: 0, tSky: null, aspect: 1, flash: 0 })); this.mOut.uniforms.tNoise = G.tNoise;
+       col+=(h(uv*917.+fract(time)*31.)-.5)*(.017-.009*min(L,1.)); gl_FragColor=vec4(col,1.); }`, u({ tScene: null, tBloom: null, tVol: null, tDepth: null, px: px(), expo: 1, lift: 0, dof: 0, lens: new THREE.Vector3(), hurt: 0, ads: 0, dead: 0, time: 0, vol: 1, nf: px(), iVP: new THREE.Matrix4(), VP: new THREE.Matrix4(), cam: new THREE.Vector3(), ssr: 0, tSky: null, aspect: 1, flash: 0 })); this.mOut.uniforms.tNoise = G.tNoise;
   }
   setQuality(q) { this.quality = q; this.volumetric = q > 0; this.ssr = q > 0; { const n = [320, 512, 768][q]; this.scope.rt.setSize(n, n); } this.sun.shadow.mapSize.setScalar(q > 1 ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.maxRatio = [.8, 1, 2][q]; this.resize(); }
   resize() {
@@ -184,7 +196,7 @@ export class Gfx {
   }
   render(dt, t) {
     const r = this.renderer, cam = this.camera; G.uTime.value = t; r.info.reset(); if (this.scope.on) this.scopePass(); G.uSSR.value = this.ssr && !r.xr.isPresenting ? 1 : 0;
-    if (r.xr.isPresenting) { r.toneMappingExposure = this.exposure * .92; r.render(this.scene, cam); return; } // three.js has already bound the headset's own target: binding null here would draw to the page and leave the headset black
+    if (r.xr.isPresenting) { r.toneMappingExposure = Math.round((this.lift ?? .2) * 100) + clamp(this.exposure * .95, .01, 60) / 64; r.render(this.scene, cam); return; } // three.js has already bound the headset's own target: binding null here would draw to the page and leave the headset black
     r.setRenderTarget(this.rt); r.render(this.scene, cam);
     const m = this.mips; let src = this.rt.texture, W = this.rt.width, H = this.rt.height;
     m.forEach((q, i) => { const u = this.mDown.uniforms; u.t.value = src; u.px.value.set(1 / W, 1 / H); u.first.value = i === 0 ? 1 : 0; this.pass(this.mDown, q); src = q.texture; W = q.width; H = q.height; });
