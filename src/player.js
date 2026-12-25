@@ -33,7 +33,7 @@ export class Player {
     if (!vr) this.crouch += ((this.crouched ? 1 : 0) - this.crouch) * damp(9, dt);
     const mag = Math.min(1, Math.hypot(i.mx, i.mz)); this.sprint = i.sprint && i.mz > .3 && !this.crouched && !i.ads && this.stamina > .02 && mag > .4; this.stamina = clamp(this.stamina + (this.sprint ? -dt / 9 : dt / 5), 0, 1);
     const top = this.sprint ? 5.6 : this.crouched ? 1.55 : i.ads ? 1.95 : 3.5;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); wish.set(i.mx * c - i.mz * s, 0, -i.mx * s - i.mz * c); if (wish.lengthSq() > 1) wish.normalize(); if (i.mz < 0) wish.multiplyScalar(.8); wish.multiplyScalar(top * this.g.mod.move);
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); wish.set(i.mx * c - i.mz * s, 0, -i.mx * s - i.mz * c); if (wish.lengthSq() > 1) wish.normalize(); if (i.mz < 0) wish.multiplyScalar(.8); wish.multiplyScalar(top * this.g.mod.move * (L.wade ? L.wade(this.pos) : 1));
     const k = damp(this.ground ? (mag > .05 ? 9 : 12) : 1.4, dt); this.vel.x += (wish.x - this.vel.x) * k; this.vel.z += (wish.z - this.vel.z) * k;
     if (i.jump && this.ground && !this.crouched) { this.vel.y = 3.55; this.ground = false; this.g.audio.play('cloth*', { gain: .5 }); }
     this.vel.y -= 9.81 * dt; const vy = this.vel.y, n = Math.max(1, Math.ceil(this.vel.length() * dt / .12)); let gr = false; for (let q = 0; q < n; q++) { this.pos.addScaledVector(this.vel, dt / n); gr = L.collide(this.pos, .29, this.crouched ? 1.15 : 1.78, this.vel) || gr; }

@@ -8,7 +8,7 @@ export const LAMPS = 8;
 export const G = {
   tNoise: { value: null }, tLmInd: { value: null }, tLmSun: { value: null }, tSunDepth: { value: null }, uSunMat: { value: new THREE.Matrix4() },
   uSunDir: { value: new THREE.Vector3(.672, .558, .487) }, uTime: { value: 0 }, uFog: { value: 1 }, uVMProj: { value: new THREE.Matrix4() }, uIsVM: { value: 1 }, uSunTexel: { value: 1 / 4096 }, uSSR: { value: 0 }, uHaze: { value: new THREE.Vector2(.0026, .10) }, uSunOff: { value: new THREE.Vector2(.03, .0004) }, tScope: { value: null },
-  uDay: { value: new THREE.Vector3(1, 1, 1) }, uBeam: { value: new THREE.Vector3(1, .86, .62) }, uNight: { value: 0 }, // what is left of the baked daylight, see setNight
+  uDay: { value: new THREE.Vector3(1, 1, 1) }, uBeam: { value: new THREE.Vector3(1, .86, .62) }, uNight: { value: 0 }, uDisk: { value: 1 }, // what is left of the baked daylight, see setNight
   uLP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLD: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, // fires (direction w = 0, x = flicker) and hand lamps: position + reach, direction + cosine
   uCap: { value: 0 }, uProbe: { value: 0 }, tPr0: { value: null }, tPr1: { value: null }, uPr0: { value: new THREE.Vector3() }, uPr1: { value: new THREE.Vector3() }, // puddle pictures, see look.js
 };

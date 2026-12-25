@@ -8,6 +8,7 @@ import { Target, plateGeometry } from './range.js';
 import { SPAWN } from './player.js';
 import { DEFS } from './weapons.js';
 import { Gauntlet } from './perks.js';
+import { DDay, Iwo, Defence } from './battles.js';
 import { SLOTS } from './loadout.js';
 const { clamp } = THREE.MathUtils, t1 = V(), t2 = V();
 
@@ -146,6 +147,9 @@ export const MODES = [
   { key: 'gun', name: 'ガンゲーム', at: 'yard', text: '倒すたびに武器が変わる。20種すべてを使い切る', cls: GunGame },
   { key: 'surv', name: 'サバイバル', at: 'yard', text: '終わりのない波。どこまで耐えられるか', cls: Survive },
   { key: 'real', name: '実戦', at: 'yard', text: '画面表示も自動回復もなし。互いに数発で倒れる', cls: Real },
+  { key: 'dday', name: 'ノルマンディー上陸', at: 'front', text: '1944年6月6日。舟艇から海岸を駆け抜け、丘の陣地を落とす', cls: DDay },
+  { key: 'iwo', name: '硫黄島　上陸', at: 'front', text: '1945年2月19日。黒い砂の浜から、地下に隠れた陣地に挑む', cls: Iwo },
+  { key: 'iwojp', name: '硫黄島　守備隊', at: 'front', text: '日本の小銃を手に塹壕で迎え撃ち、第二線へ下がって持ちこたえる', cls: Defence },
   { key: 'stealth', name: '夜間潜入', at: 'night', text: '見張りの灯りを避け、指揮官だけを倒して戻る', cls: Stealth },
   { key: 'horde', name: '感染者の夜', at: 'night', text: '暗闇から走って来る群れを、近づかれる前に倒す', cls: Horde },
   { key: 'snipe', name: '狙撃任務', at: 'valley', text: '215mから730m先の4つの拠点を順に制圧する' },
@@ -157,7 +161,7 @@ export const MODES = [
   { key: 'run', name: '突入訓練', at: 'range', text: '敷地を駆け抜け、9地点の鋼板を最速で倒す', cls: Course },
   { key: 'long', name: '長距離射場', at: 'range', text: '200mから800mの鋼板を3分間撃つ' },
 ];
-export const PLACES = { yard: '工場', night: '夜の工場', valley: '谷', drone: 'ドローン戦', range: '訓練' };
+export const PLACES = { yard: '工場', front: '第二次世界大戦の戦場', night: '夜の工場', valley: '谷', drone: 'ドローン戦', range: '訓練' };
 export const modeOf = k => MODES.find(m => m.key === k);
 export const bestKey = (k, diff) => k === 'range' || k === 'run' ? k : `${k}_${diff}`;
 export const rules = k => modeOf(k)?.cls;
