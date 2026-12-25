@@ -77,6 +77,19 @@ S['hit'] = (nrm(seq(.09, [(0, bp(N(.06), 1500, 5000) * ex(.06, .008), 1), (0, np
 for i in range(3): R = np.random.default_rng(70 + i); t = T(.7); x = np.zeros(n(.7)); put(x, bp(N(.09), 900, 3600 + 300 * i) * ex(.09, .010), 0, 2.2); put(x, lp(N(.25), 620) * ex(.25, .034), .0004, 5); put(x, np.sin(2 * np.pi * np.cumsum(90 * np.exp(-t / .04) + 52) / SR) * np.exp(-t / .045), 0, .9); [put(x, bp(N(.03), q * .7, q * 1.5) * ex(.03, .004), d, .55) for d, q in ((.030, 2600), (.052, 3900), (.071, 2100))]; w = fftconvolve(x[:n(.12)], YARD)[:len(x)]; S[f'supp{i}'] = (nrm(sat(x + nrm(w, 1) * .10, 1.2)), .8)
 for i in range(2): R = np.random.default_rng(80 + i); t = T(.5); x = np.zeros(n(.5)); put(x, bp(N(.07), 1300, 5200) * ex(.07, .007), 0, 2.2); put(x, lp(N(.2), 800) * ex(.2, .022), .0004, 4); [put(x, bp(N(.03), q * .7, q * 1.5) * ex(.03, .004), d, .7) for d, q in ((.024, 3100), (.047, 4200))]; w = fftconvolve(x[:n(.1)], YARD)[:len(x)]; S[f'suppp{i}'] = (nrm(sat(x + nrm(w, 1) * .08, 1.2)), .75)
 S['beep'] = (nrm(np.sin(2 * np.pi * 1000 * T(.13)) * ex(.13, .08, .003)), .3)
+# ---- Second World War weapons
+def shot(f, body, boom, dur, seed, tail, mech, parts=(), g=.95): x = gun(f, body, boom, dur, seed, tail, 0); [put(x, bp(N(.03), q * .7, q * 1.5) * ex(.03, .004), d, mech * a) for d, q, a in parts]; return nrm(x), g
+for i in range(2): S[f'garand{i}'] = shot(4500 + 400 * i, 1.35, 1.5, 1.8, 110 + i, .62, .22, ((.034, 1900, 1), (.071, 2700, 1.2), (.105, 1500, .9)), 1)
+for i in range(2): S[f'kar{i}'] = shot(4200 + 400 * i, 1.45, 1.7, 2.0, 120 + i, .70, 0, (), 1)
+for i in range(3): S[f'tommy{i}'] = shot(3300 + 350 * i, 1.15, .95, .9, 130 + i, .34, .32, ((.004, 1300, 1.1), (.040, 1700, 1), (.074, 1150, 1.2)), .88)
+for i in range(3): S[f'mp40{i}'] = shot(4700 + 400 * i, .80, .55, .85, 140 + i, .32, .30, ((.004, 1700, 1), (.052, 2300, 1), (.098, 1500, 1.2)), .82)
+for i in range(2): S[f'colt{i}'] = shot(4300 + 400 * i, 1.05, .85, 1.2, 150 + i, .46, .25, ((.030, 2400, 1), (.058, 1800, 1)), .92)
+R = np.random.default_rng(160); S['ping'] = (nrm(seq(1.1, [(0, click(3600, .003), .9), (.012, ring([2790, 4630, 6980, 9350], [.30, .24, .13, .07], 1.05, g=[1, .85, .45, .25]), 1), (.012, ring([2830, 4590], [.22, .18], 1.0, g=[.5, .4]), 1)])), .62)
+S['bup'] = (nrm(seq(.5, [(0, click(2100, .005, .08, 1), .9), (.03, click(1500, .005), .5), (.13, bp(N(.15), 1500, 6000) * ex(.15, .06, .03), .32), (.27, click(1350, .007, .1, 3), 1.2), (.275, ring([1650, 2870, 4100], [.04, .03, .02], .2), .25)])), .72)
+S['bdn'] = (nrm(seq(.55, [(0, bp(N(.15), 1500, 6000) * ex(.15, .06, .03), .32), (.12, click(1700, .006, .1, 3), .9), (.23, click(1250, .007, .1, 4), 1.2), (.236, ring([1500, 2600, 3900], [.04, .03, .02], .2), .28), (.29, click(2500, .004), .45)])), .75)
+S['clipin'] = (nrm(seq(.4, [(0, bp(N(.09), 1200, 4200) * ex(.09, .03, .015), .4), (.07, click(1150, .008, .12, 6), 1.2), (.085, click(2700, .004), .7)])), .75)
+S['strip'] = (nrm(seq(.6, [(i * .045, click(1900 + 260 * i, .004, .06, 1), .6 + .1 * i) for i in range(5)] + [(0, bp(N(.26), 1300, 4800) * ex(.26, .12, .03), .3), (.25, click(1150, .007, .1, 4), 1.1)])), .7)
+S['round'] = (nrm(seq(.35, [(0, click(2600, .004), .6), (.03, bp(N(.06), 1500, 5200) * ex(.06, .025, .01), .3), (.085, click(1500, .006, .09, 3), 1.1)])), .62)
 # looping ambience: wind through a yard, distant birds, creaking sheet metal
 R = np.random.default_rng(99); L = 24.0; m = n(L); w = R.standard_normal(m + n(2)); g = np.interp(np.arange(m + n(2)) / SR, np.arange(0, 28, 1.7), R.uniform(.35, 1, len(np.arange(0, 28, 1.7)))); a = lp(w, 260) * g * 2.4 + bp(w, 260, 900) * g ** 2 * .7 + bp(np.random.default_rng(3).standard_normal(len(w)), 2000, 6000) * g ** 3 * .05
 for _ in range(16):

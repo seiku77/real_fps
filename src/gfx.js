@@ -85,9 +85,9 @@ export function patchDyn(mat, { amb, view = false, ao = false, grass = false, pa
         float sunStatic(vec3 wp, vec3 n){ vec4 p = uSunMat*vec4(wp + n*.03 + uSunDir*.04,1.); if(any(greaterThan(abs(p.xyz-.5),vec3(.5)))) return 1.; float s=0.; 
           for(int i=0;i<4;i++){ vec2 o = vec2(i&1, i>>1)*1.6-.8; s += step(p.z-.0004, texture2D(tSunDepth, p.xy+o*uSunTexel).r); } return s*.25; }`],
       ...(paint ? [['#include <map_fragment>', /* glsl */`#include <map_fragment>
-        if(vPt<-.5) diffuseColor.rgb = vec3(.27,.27,.26); float ptM = max(vPt,0.)*step(.5,uPk); if(ptM>.01){ float l = lumi(diffuseColor.rgb), wn = smoothstep(.075,.22,l); vec3 pc = uPc[0];
+        if(vPt<-.5) diffuseColor.rgb = vec3(.27,.27,.26); if(uPk>2.5){ if(vPt>.25 && vPt<.75) diffuseColor.rgb = min(diffuseColor.rgb*uPc[0], vec3(.75)); } float ptM = step(.75,vPt)*step(.5,uPk)*step(uPk,2.5); if(ptM>.01){ float l = lumi(diffuseColor.rgb), wn = smoothstep(.075,.22,l); vec3 pc = uPc[0];
          if(uPk>1.5){ vec2 u = vec2(vOP.z + vOP.x*.55, vOP.y*1.25 + vOP.x*.8); vec2 e = (texture2D(tNoise,u*5.).rg-.5)*.030; float a = texture2D(tNoise,u*1.55+e).r, b = texture2D(tNoise,u*1.9+e+.41).g; pc = mix(pc, uPc[1], smoothstep(.505,.520,a)); pc = mix(pc, uPc[2], smoothstep(.570,.585,b)); }
-         diffuseColor.rgb = mix(diffuseColor.rgb, mix(pc*clamp(l/.031,.55,1.55), diffuseColor.rgb, wn*.8), ptM); }`], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if(vPt<-.5) roughnessFactor = .62; else roughnessFactor = mix(roughnessFactor, max(roughnessFactor,.52), max(vPt,0.)*step(.5,uPk));'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n if(vPt<-.5) metalnessFactor = 0.;']] : []),
+         diffuseColor.rgb = mix(diffuseColor.rgb, mix(pc*clamp(l/.031,.55,1.55), diffuseColor.rgb, wn*.8), ptM); }`], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if(vPt<-.5) roughnessFactor = .62; else roughnessFactor = mix(roughnessFactor, max(roughnessFactor,.52), step(.75,vPt)*step(.5,uPk)*step(uPk,2.5));'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n if(vPt<-.5) metalnessFactor = 0.;']] : []),
       ...(ao ? [['#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb; gAO = vColor.a;']] : []),
       ['#include <lights_fragment_begin>', `vec3 wN = normalize((vec4(normal,0.)*viewMatrix).xyz); float sV = ${grass ? 'vLit.x' : 'sunStatic(vWP, normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz))*mix(1.,smoothstep(.0,.45,gAO),.8)'};\n` + lightsBegin('sV')],
       ['#include <lights_fragment_maps>', /* glsl */`
@@ -184,7 +184,7 @@ export class Gfx {
   }
   render(dt, t) {
     const r = this.renderer, cam = this.camera; G.uTime.value = t; r.info.reset(); if (this.scope.on) this.scopePass(); G.uSSR.value = this.ssr && !r.xr.isPresenting ? 1 : 0;
-    if (r.xr.isPresenting) { r.toneMappingExposure = this.exposure * .92; r.setRenderTarget(null); r.render(this.scene, cam); return; }
+    if (r.xr.isPresenting) { r.toneMappingExposure = this.exposure * .92; r.render(this.scene, cam); return; } // three.js has already bound the headset's own target: binding null here would draw to the page and leave the headset black
     r.setRenderTarget(this.rt); r.render(this.scene, cam);
     const m = this.mips; let src = this.rt.texture, W = this.rt.width, H = this.rt.height;
     m.forEach((q, i) => { const u = this.mDown.uniforms; u.t.value = src; u.px.value.set(1 / W, 1 / H); u.first.value = i === 0 ? 1 : 0; this.pass(this.mDown, q); src = q.texture; W = q.width; H = q.height; });

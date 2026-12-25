@@ -32,7 +32,7 @@
   <nav>
     <button id="b-ops" class="go">作戦開始</button>
     <button id="b-range">射撃訓練</button>
-    <button id="b-custom">銃のカスタマイズ</button>
+    <button id="b-custom">武器とカスタマイズ</button>
     <button id="b-vr" disabled>VRで入る</button>
     <button data-open="s-set">設定</button>
     <button data-open="s-help">操作方法</button>
@@ -40,11 +40,11 @@
   <p id="vr-note" class="note"></p>
 </main>
 
-<main id="pause" class="screen" hidden><h2>一時停止</h2><nav><button id="b-resume" class="go">再開</button><button id="b-custom2">銃のカスタマイズ</button><button data-open="s-set">設定</button><button data-open="s-help">操作方法</button><button id="b-quit">タイトルへ戻る</button></nav></main>
-<main id="over" class="screen" hidden><h2></h2><dl></dl><nav><button id="b-again" class="go">もう一度</button><button id="b-custom3">銃のカスタマイズ</button><button id="b-menu">タイトルへ戻る</button></nav></main>
+<main id="pause" class="screen" hidden><h2>一時停止</h2><nav><button id="b-resume" class="go">再開</button><button id="b-custom2">武器とカスタマイズ</button><button data-open="s-set">設定</button><button data-open="s-help">操作方法</button><button id="b-quit">タイトルへ戻る</button></nav></main>
+<main id="over" class="screen" hidden><h2></h2><dl></dl><nav><button id="b-again" class="go">もう一度</button><button id="b-custom3">武器とカスタマイズ</button><button id="b-menu">タイトルへ戻る</button></nav></main>
 
 <main id="custom" hidden><div class="panel">
-  <header><h2>銃のカスタマイズ</h2><div id="c-tabs" role="group" aria-label="武器"><button data-k="rifle">カービン</button><button data-k="pistol">ピストル</button></div></header>
+  <header><h2>武器とカスタマイズ</h2><div id="c-tabs"><span>主武器</span><div id="c-pri" role="group" aria-label="主武器"></div><span>副武器</span><div id="c-sec" role="group" aria-label="副武器"></div></div><p id="c-note"></p></header>
   <div id="c-list"></div>
   <footer><div id="c-stats"></div><div class="act"><button id="c-done" class="go">決定</button><button id="c-std">標準に戻す</button></div></footer>
 </div></main>
@@ -64,9 +64,9 @@
 <section id="s-help" class="sheet" hidden role="dialog" aria-label="操作方法"><div>
   <h2>操作方法</h2>
   <h3>キーボードとマウス</h3>
-  <dl><dt>W A S D</dt><dd>移動</dd><dt>Shift</dt><dd>走る</dd><dt>C / Ctrl</dt><dd>屈む</dd><dt>Space</dt><dd>跳ぶ</dd><dt>Q / E</dt><dd>左右に身を乗り出す</dd><dt>左クリック</dt><dd>射撃</dd><dt>右クリック</dt><dd>照準器で狙う</dd><dt>R</dt><dd>弾倉交換</dd><dt>B</dt><dd>連射と単射の切り替え</dd><dt>1 / 2 / ホイール</dt><dd>武器の切り替え</dd><dt>G</dt><dd>手榴弾</dd><dt>F</dt><dd>ライト・レーザーの入り切り</dd><dt>Esc</dt><dd>一時停止</dd></dl>
+  <dl><dt>W A S D</dt><dd>移動</dd><dt>Shift</dt><dd>走る</dd><dt>C / Ctrl</dt><dd>屈む</dd><dt>Space</dt><dd>跳ぶ</dd><dt>Q / E</dt><dd>左右に身を乗り出す</dd><dt>左クリック</dt><dd>射撃</dd><dt>右クリック</dt><dd>照準器で狙う</dd><dt>R</dt><dd>装填（Kar98kの1発ずつの装填は、射撃で中断できる）</dd><dt>B</dt><dd>連射と単射の切り替え</dd><dt>1 / 2 / ホイール</dt><dd>武器の切り替え</dd><dt>G</dt><dd>手榴弾</dd><dt>F</dt><dd>ライト・レーザーの入り切り</dd><dt>Esc</dt><dd>一時停止</dd></dl>
   <h3>VR</h3>
-  <dl><dt>右トリガー</dt><dd>射撃</dd><dt>左グリップ</dt><dd>銃身に添えて両手で構える</dd><dt>B</dt><dd>弾倉を外す。手動の場合は腰で左グリップを握り、弾倉を銃に差し込む</dd><dt>A</dt><dd>初弾の装填、武器の切り替え</dd><dt>X / Y</dt><dd>連射と単射 / ライト・レーザー</dd><dt>左トリガー</dt><dd>手榴弾を持ち、腕を振って離す</dd><dt>左スティック</dt><dd>移動、押し込みで走る</dd><dt>右スティック</dt><dd>向きを変える、押し込みで屈む</dd></dl>
+  <dl><dt>右トリガー</dt><dd>射撃</dd><dt>左グリップ</dt><dd>銃身に添えて両手で構える</dd><dt>B</dt><dd>弾倉を外す・ボルトを開く。手動の場合は腰で左グリップを握り、弾倉やクリップを銃に入れる</dd><dt>A</dt><dd>初弾の装填、ボルト操作、武器の切り替え</dd><dt>X / Y</dt><dd>連射と単射 / ライト・レーザー</dd><dt>左トリガー</dt><dd>手榴弾を持ち、腕を振って離す</dd><dt>左スティック</dt><dd>移動、押し込みで走る</dd><dt>右スティック</dt><dd>向きを変える、押し込みで屈む</dd></dl>
   <button data-close class="go">閉じる</button></div></section>
 
 <script type="module" src="src/main.js"></script>
