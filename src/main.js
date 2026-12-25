@@ -58,7 +58,7 @@ export class Game {
   }
   menuSetup() {
     const on = (id, f) => $(id).addEventListener('click', () => { this.audio.start(); f(); }); on('#b-ops', () => this.start('ops')); on('#b-range', () => this.start('range')); on('#b-resume', () => this.resume()); on('#b-quit', () => this.toMenu()); on('#b-again', () => this.start(this.mode)); on('#b-menu', () => this.toMenu()); on('#b-vr', () => this.vr.enter());
-    document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const d = $('#' + b.dataset.open); d.hidden = false; d.querySelector('button').focus(); })); document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { b.closest('.sheet').hidden = true; }));
+    document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const d = $('#' + b.dataset.open); d.hidden = false; d.querySelector('button').focus({ preventScroll: true }); })); document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { b.closest('.sheet').hidden = true; }));
     document.querySelectorAll('[data-set]').forEach(e => { const k = e.dataset.set, chk = e.type === 'checkbox'; if (chk) e.checked = this.set[k]; else e.value = this.set[k]; e.addEventListener('input', () => { this.set[k] = chk ? e.checked : e.type === 'range' ? +e.value : e.value; if (k === 'vol') this.audio.setVolume(this.set.vol); if (k === 'quality') this.applyQuality(); this.save(); }); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && !this.vr.on) this.pause(); });
   }

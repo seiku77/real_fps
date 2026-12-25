@@ -65,7 +65,7 @@ export class Arms {
   canFire() { return this.rel < 0 && this.sw < 0 && this.nade < 0 && this.lower < .4 && this.cur.cool <= 0; }
   /** one trigger evaluation. returns true if a round went off */
   tryFire(pressed, held, origin, dir, spread, vr) {
-    const w = this.cur; if (!(w.auto ? held : pressed)) return false; if (!vr && !this.canFire()) return false; if (w.cool > 0) return false; if (w.ammo <= 0 || w.locked) { if (pressed) { this.audio.play('dry'); w.cool = .15; } return false; }
+    const w = this.cur; if (!(pressed || (w.auto && held))) return false; if (!vr && !this.canFire()) return false; if (w.cool > 0) return false; if (w.ammo <= 0 || w.locked) { if (pressed) { this.audio.play('dry'); w.cool = .15; } return false; }
     w.cool = 60 / w.d.rpm + Math.max(w.cool, -.017); w.ammo--; w.cyc = 0; if (w.ammo === 0) { w.locked = true; } this.shots++; const a = Math.random() * 6.28, r = spread * Math.sqrt(Math.random()); const d = t1.copy(dir), up = Math.abs(d.y) > .95 ? t2.set(1, 0, 0) : t2.set(0, 1, 0), x = t3.crossVectors(d, up).normalize(), y = t4.crossVectors(x, d); d.addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r).normalize();
     this.ball.fire(origin, d, w.d.speed, w.d.dmg, true, this.shots % 4 === 0); this.audio.play(w.d.snd, { gain: .95, wet: .8, vary: .03 }); const mz = this.point(w.d.bore, V()); const gd = V(0, 0, -1).transformDirection(this.gunM); this.fx.muzzle(mz, gd, w.k === 'rifle' ? 1 : .7, true);
     const ej = this.point(w.d.eject, V()), rt = V(1, .45, .15).transformDirection(this.gunM).multiplyScalar(rnd(2.0, 3.2)); rt.x += rnd(-.3, .3); rt.y += rnd(.3, .9); this.fx.casing(ej, rt, q1.setFromRotationMatrix(m4.extractRotation(this.gunM)), w.k !== 'rifle'); return true;
