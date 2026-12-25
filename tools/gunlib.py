@@ -10,8 +10,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.ren
 #          albedo              rough metal wear stipple
 M = dict(alu=((.030, .031, .033), .50, .0, .55, 0), poly=((.028, .028, .029), .62, .0, .25, 1), steel=((.060, .060, .063), .38, .9, .45, 0), black=((.017, .017, .018), .52, .0, .10, 0), bright=((.52, .51, .49), .28, 1, 0, 0),
          brass=((.62, .42, .16), .26, 1, 0, 0), copper=((.55, .27, .15), .3, 1, 0, 0), tan=((.21, .165, .115), .58, .0, .4, 1), white=((.8, .8, .78), .5, 0, 0, 0), rubber=((.022, .022, .022), .85, 0, 0, 1), olive=((.075, .085, .045), .55, .0, .8, 0), slide=((.028, .029, .031), .36, .3, 1.2, 0), mark=((.30, .30, .29), .6, 0, 0, 0), red=((.42, .02, .015), .5, 0, 0, 0),
-         blued=((.054, .058, .068), .31, .92, .75, 0), park=((.070, .073, .066), .56, .80, .55, 0), wood=((.150, .066, .026), .44, 0, .35, 0), bakelite=((.052, .020, .012), .34, 0, 0, 0), leather=((.105, .052, .024), .62, 0, .5, 1))
-PAINT = {'alu': 1, 'poly': 1, 'slide': 1, 'mark': -1, 'wood': .5, 'bakelite': .5}  # 1 = takes a finish, .5 = wood and bakelite (tinted), -1 = lettering, coloured in the shader because its faces are too small to bake
+         blued=((.054, .058, .068), .31, .92, .75, 0), park=((.070, .073, .066), .56, .80, .55, 0), wood=((.150, .066, .026), .44, 0, .35, 0), bakelite=((.052, .020, .012), .34, 0, 0, 0), leather=((.105, .052, .024), .62, 0, .5, 1), cheq=((.042, .016, .010), .86, 0, 0, 0))  # cheq: moulded points all face the same way, so any gloss makes them flash together
+PAINT = {'alu': 1, 'poly': 1, 'slide': 1, 'mark': -1, 'wood': .5, 'bakelite': .5, 'cheq': .5}  # 1 = takes a finish, .5 = wood and bakelite (tinted), -1 = lettering, coloured in the shader because its faces are too small to bake
 MI = {k: i for i, k in enumerate(M)}; parts = {}
 def mk(bm, mat, part, bev=0, seg=2, cuts=(), ang=30, sub=0):
     me = bpy.data.meshes.new('m'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new('o', me); sc.collection.objects.link(ob)
