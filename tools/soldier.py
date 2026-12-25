@@ -12,6 +12,14 @@ bm_, ba = mhpack.load(f'{A}/base.pack'); tm, ta = mhpack.load(f'{A}/targets.pack
 def target(n, w):
     s, k, q = tm['targets'][n]; sl = slice(s, s + k); i = np.cumsum(ta['idx'][sl].astype(np.int64)); f = lambda c: (ta[c + 'lo'][sl].astype(np.uint16) | (ta[c + 'hi'][sl].astype(np.uint16) << 8)).astype(np.int16) * q; X[i] += w * np.stack([f('x'), f('y'), f('z')], 1)
 target('macrodetails/caucasian-male-young', 1); target('macrodetails/universal-male-young-averagemuscle-averageweight', .45); target('macrodetails/universal-male-young-maxmuscle-averageweight', .55)
+# a couple of morph deltas overflow their 16-bit range: replace outliers with the neighbours' displacement
+F0_ = ba['faceVerts'].reshape(-1, 4); D_ = X - ba['positions'].reshape(-1, 3)
+for _ in range(6):
+    a_ = np.zeros_like(D_); c_ = np.zeros(len(D_))
+    for i in range(4):
+        for j in (1, 3): np.add.at(a_, F0_[:, i], D_[F0_[:, (i + j) % 4]]); np.add.at(c_, F0_[:, i], 1)
+    m_ = a_ / np.maximum(c_, 1)[:, None]; bad = (np.linalg.norm(D_ - m_, axis=1) > .10) & (c_ > 0); worst = bad & (np.linalg.norm(D_, axis=1) > np.linalg.norm(m_, axis=1) * 1.5); print('morph outliers', worst.sum()); D_[worst] = m_[worst]
+X = ba['positions'].reshape(-1, 3) + D_
 W = np.zeros((len(X), len(bm_['bones'])))
 for i in range(len(X)): s, e = ba['wOff'][i], ba['wOff'][i + 1]; W[i, ba['wBone'][s:e]] += ba['wVal'][s:e]
 W /= W.sum(1, keepdims=True) + 1e-9
@@ -192,15 +200,23 @@ json.dump(dict(handR=ex(fR), handL=ex(fL), eye=[0, float(eye), float(hz + rz)], 
 # ---------- first-person hands in grasp frame
 fp = []
 for s, (o, R) in (('R', fR), ('L', fL)):
-    k = nm.index(f'hand{s}'); a = nm.index(f'farm{s}'); out.clear(); sel = keep & np.all(RW[BF][:, :, k] > .3, 1); P = glove; add('gear', P, RW, BF[sel], None, (.105, .10, .088))
+    k = nm.index(f'hand{s}'); a = nm.index(f'farm{s}'); out.clear(); sel = np.all(isbody[BF], 1) & np.all(RW[BF][:, :, k] > .06, 1); P = glove; add('gear', P, RW, BF[sel], None, (.105, .10, .088))
     w, m, F, U, N = handframe(s)
     for f in (2, 3, 4, 5):  # knuckle armour + finger pads
         Mx = (GR if s == 'R' else GL); kn = (Mx[f'finger{f}-1.{s}'] @ np.append(H(f'finger{f}-2.{s}'), 1))[:3]; h1 = H(f'finger{f}-1.{s}'); d1 = xf(kn) - xf(h1); L1 = np.linalg.norm(d1); d1 /= L1; ax = np.cross(d1, N); ax /= np.linalg.norm(ax); up = np.cross(ax, d1); up = up if up @ N < 0 else -up; block(xf(h1) + up * .0165, np.stack([ax, d1, np.cross(ax, d1)], 1), (.017, .026, .007), 'hard', (.05, .05, .048), RG(f'hand{s}'), .003); block(xf(h1) + d1 * L1 * .6 + up * .0125, np.stack([ax, d1, np.cross(ax, d1)], 1), (.013, .020, .005), 'hard', (.06, .06, .055), RG(f'hand{s}'), .002)
     fa = xf(H(f'lowerarm01.{s}')); wr = xf(w); dz = fa - wr; dz /= np.linalg.norm(dz); q = np.array([wr + dz * .012 * 0 + rotv(dz, t) @ (np.cross(dz, V(0, 1, 0)) / np.linalg.norm(np.cross(dz, V(0, 1, 0)))) * (.0335 if j in (0, 3) else .0365) + dz * z for j, z in enumerate((-.004, .004, .030, .042)) for t in np.arange(17) / 16 * 2 * np.pi]); add('gear', q, np.tile(RG(f'hand{s}'), (len(q), 1)), [f_ for j in range(3) for i in range(16) for f_ in [(j * 17 + i, j * 17 + i + 1, (j + 1) * 17 + i + 1, (j + 1) * 17 + i)]], None, (.075, .072, .065)); q0 = out[-1]; nn_ = vnorm(q0['P'], q0['T']); 
     if ((nn_ * (q0['P'] - wr)).sum()) < 0: q0['T'] = q0['T'][:, ::-1]
-    ow = reduce(oW); se = np.all(ow[oF][:, :, a] + ow[oF][:, :, k] > .35, 1); add('cloth', OP + vnorm(OP, tri) * .003, ow, oF[se], ouv[oU][se])
+    # sleeve: a wrinkled camouflage tube from the glove cuff to past the elbow
+    r3 = np.random.default_rng(11); nt, nz_ = 88, 76; th = np.arange(nt) / nt * 2 * np.pi; Ln = np.linalg.norm(fa - wr) + .10; ex_ = np.cross(dz, V(0, 1, 0)); ex_ /= np.linalg.norm(ex_); ey_ = np.cross(dz, ex_)
+    def fbm(p, f, k=26): d = r3.normal(size=(k, 3)) * f; ph = r3.uniform(0, 6.28, k); return np.cos(p @ d.T + ph).sum(1) / np.sqrt(k / 2)
+    zz = np.concatenate([[.034, .024, .020], np.linspace(.021, Ln, nz_ - 3)]); rr = .0415 + .021 * np.clip(zz / .20, 0, 1) ** .8; Z, TH = np.repeat(zz, nt), np.tile(th, nz_); cyl = np.stack([np.cos(TH) * .05, np.sin(TH) * .05, Z], 1)
+    fold = 1 - np.abs(fbm(cyl * V(.55, .55, 1.5) + 0, 30)) * 1.15; fold2 = fbm(cyl * V(.8, .8, 1.3), 95); cuff = np.clip((Z - .046) / .008, 0, 1); dr = (.0050 * fold + .0010 * fold2) * np.clip((Z - .046) / .05, 0, 1) + .0022 * (1 - cuff) + .0009 * np.sin(np.clip((Z - .021) / .025, 0, 1) * np.pi); R_ = np.repeat(rr, nt) + dr; R_[:nt] -= .010; R_[nt:2 * nt] -= .0035
+    SP = wr + dz * Z[:, None] + (ex_ * (np.cos(TH) * R_)[:, None] + ey_ * (np.sin(TH) * R_ * .92)[:, None]); n1, n2, n3 = fbm(cyl, 34), fbm(cyl + .3, 48), fbm(cyl, 75); st = lambda v, e: np.clip((v - e) / .10 + .5, 0, 1)[:, None]
+    cc = np.tile(V(.215, .195, .135), (len(SP), 1)); cc = cc + (V(.105, .118, .070) - cc) * st(n1 + n3 * .22, .25); cc = cc + (V(.115, .080, .050) - cc) * st(n2 + n3 * .25, .75); cc = cc + (V(.29, .265, .195) - cc) * st(-n1 + n3 * .3 - n2 * .3, 1.0); cc *= (.80 + .20 * np.clip(fold, -.5, 1))[:, None] * np.where(np.abs(Z - .046) < .003, .62, 1)[:, None]
+    q = [(j * nt + i, j * nt + (i + 1) % nt, (j + 1) * nt + (i + 1) % nt, (j + 1) * nt + i) for j in range(nz_ - 1) for i in range(nt)]; add('gear', SP, np.tile(RG(f'hand{s}'), (len(SP), 1)), q, None, cc); q0 = out[-1]
+    if (vnorm(q0['P'], q0['T']) * (q0['P'] - wr - dz * ((q0['P'] - wr) @ dz)[:, None])).sum() < 0: q0['T'] = q0['T'][:, ::-1]
     allb = BVHTree.FromPolygons(np.concatenate([p['P'] for p in out]).tolist(), np.concatenate([p['T'] + o2 for p, o2 in zip(out, np.cumsum([0] + [len(p['P']) for p in out]))]).tolist()); pr = finish(out, skin=False)
-    for p in pr: q = p['attrs']; q['TEXCOORD_0'] = q['TEXCOORD_0'] * (2.4 if p['mat'] == 'gear' else 1); q['POSITION'] = ((q['POSITION'] - o) @ R).astype(np.float32); q['NORMAL'] = (q['NORMAL'] @ R).astype(np.float32); p['name'] = f'{s}_{p["name"]}'; fp.append(p)
+    for p in pr: q = p['attrs']; q['TEXCOORD_0'] = q['TEXCOORD_0'] * (4.2 if p['mat'] == 'gear' else 1); q['POSITION'] = ((q['POSITION'] - o) @ R).astype(np.float32); q['NORMAL'] = (q['NORMAL'] @ R).astype(np.float32); p['name'] = f'{s}_{p["name"]}'; fp.append(p)
     print(s, 'wrist', (wr - o) @ R, 'elbow', (fa - o) @ R, {p['name']: len(p['index']) for p in pr})
 glbio.write(f'{OUT}/hands.glb', fp)
 # ---------- cloth texture

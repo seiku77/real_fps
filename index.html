@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>第七廃工廠</title>
+<meta name="claude:search" content="ブラウザで遊べるリアルな一人称視点の射撃ゲーム。廃工場で敵部隊と戦う作戦モードと、90秒の射撃訓練。PC・スマートフォン・VRヘッドセット対応。FPS shooter, WebXR VR, Three.js.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0c0e0d">
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/","three-mesh-bvh":"./vendor/three-mesh-bvh.js"}}</script>
+</head>
+<body data-state="load">
+<canvas id="view"></canvas>
+
+<section id="hud" hidden aria-hidden="true">
+  <div class="obj"><b id="h-obj"></b><span id="h-sub"></span></div>
+  <div id="h-feed" class="feed"></div>
+  <div id="h-dirs" class="dirs"></div>
+  <div id="h-cross" class="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="h-hit" class="hit" style="opacity:0"><i></i><i></i><i></i><i></i></div>
+  <div id="h-msg" class="msg"></div>
+  <div id="h-hint" class="hint"></div>
+  <div class="hp"><i id="h-hp"></i></div>
+  <div class="gun"><div class="cnt"><b id="h-ammo"></b><span id="h-res"></span></div><div class="meta"><span id="h-wname"></span><span id="h-fmode"></span><span id="h-nade"></span></div></div>
+</section>
+
+<main id="load" class="screen"><h1>第七廃工廠</h1><p>読み込んでいます</p><div id="bar"><i></i></div></main>
+
+<main id="menu" class="screen" hidden>
+  <h1>第七廃工廠</h1>
+  <p class="lead">日没前、封鎖された工場に武装勢力が残っている。一人で入り、敷地を取り戻す。</p>
+  <nav>
+    <button id="b-ops" class="go">作戦開始</button>
+    <button id="b-range">射撃訓練</button>
+    <button id="b-vr" disabled>VRで入る</button>
+    <button data-open="s-set">設定</button>
+    <button data-open="s-help">操作方法</button>
+  </nav>
+  <p id="vr-note" class="note"></p>
+</main>
+
+<main id="pause" class="screen" hidden><h2>一時停止</h2><nav><button id="b-resume" class="go">再開</button><button data-open="s-set">設定</button><button data-open="s-help">操作方法</button><button id="b-quit">タイトルへ戻る</button></nav></main>
+<main id="over" class="screen" hidden><h2></h2><dl></dl><nav><button id="b-again" class="go">もう一度</button><button id="b-menu">タイトルへ戻る</button></nav></main>
+
+<section id="s-set" class="sheet" hidden role="dialog" aria-label="設定"><div>
+  <h2>設定</h2>
+  <label>難易度<select data-set="diff"><option value="easy">やさしい</option><option value="normal">ふつう</option><option value="hard">むずかしい</option></select></label>
+  <label>画質<select data-set="quality"><option value="auto">自動</option><option value="low">低</option><option value="mid">中</option><option value="high">高</option></select></label>
+  <label>視点の感度<input type="range" min=".2" max="3" step=".05" data-set="sens"></label>
+  <label>音量<input type="range" min="0" max="1" step=".05" data-set="vol"></label>
+  <label>上下の視点を反転<input type="checkbox" data-set="invert"></label>
+  <label>狙いを右クリックで切り替え<input type="checkbox" data-set="adsToggle"></label>
+  <label>VR：弾倉交換を自動にする<input type="checkbox" data-set="vrEasy"></label>
+  <label>VR：移動中に視野を狭めて酔いを抑える<input type="checkbox" data-set="vrVignette"></label>
+  <button data-close class="go">閉じる</button></div></section>
+
+<section id="s-help" class="sheet" hidden role="dialog" aria-label="操作方法"><div>
+  <h2>操作方法</h2>
+  <h3>キーボードとマウス</h3>
+  <dl><dt>W A S D</dt><dd>移動</dd><dt>Shift</dt><dd>走る</dd><dt>C / Ctrl</dt><dd>屈む</dd><dt>Space</dt><dd>跳ぶ</dd><dt>Q / E</dt><dd>左右に身を乗り出す</dd><dt>左クリック</dt><dd>射撃</dd><dt>右クリック</dt><dd>照準器で狙う</dd><dt>R</dt><dd>弾倉交換</dd><dt>B</dt><dd>連射と単射の切り替え</dd><dt>1 / 2 / ホイール</dt><dd>武器の切り替え</dd><dt>G</dt><dd>手榴弾</dd><dt>F</dt><dd>ライト</dd><dt>Esc</dt><dd>一時停止</dd></dl>
+  <h3>VR</h3>
+  <dl><dt>右トリガー</dt><dd>射撃</dd><dt>左グリップ</dt><dd>銃身に添えて両手で構える</dd><dt>B</dt><dd>弾倉を外す。手動の場合は腰で左グリップを握り、弾倉を銃に差し込む</dd><dt>A</dt><dd>初弾の装填、武器の切り替え</dd><dt>X / Y</dt><dd>連射と単射 / ライト</dd><dt>左トリガー</dt><dd>手榴弾を持ち、腕を振って離す</dd><dt>左スティック</dt><dd>移動、押し込みで走る</dd><dt>右スティック</dt><dd>向きを変える、押し込みで屈む</dd></dl>
+  <button data-close class="go">閉じる</button></div></section>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -14,7 +14,7 @@ float lumi(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
 vec3 haze(vec3 c, vec3 wp){
   vec3 d = wp - cameraPosition; float l = length(d); d /= max(l,1e-4);
   float hd = exp(-max(0., mix(cameraPosition.y, wp.y, .5))*.10);
-  float f = (1.-exp(-l*.0052*hd))*uFog; float s = max(dot(d,uSunDir),0.);
+  float f = (1.-exp(-l*.0034*hd))*uFog; float s = max(dot(d,uSunDir),0.);
   return mix(c, vec3(.36,.41,.47)*.62 + vec3(1.,.80,.55)*(pow(s,6.)*.30+pow(s,40.)*.25), f);
 }`;
 const OPAQUE = `#include <opaque_fragment>\n gl_FragColor.rgb = haze(gl_FragColor.rgb, vWP);`;
@@ -122,7 +122,7 @@ export class Gfx {
       void main(){ float d=texture2D(tDepth,vUv).r; vec4 p=iVP*vec4(vUv*2.-1.,d*2.-1.,1.); vec3 wp=p.xyz/p.w, dir=wp-cam; float L=length(dir); dir/=L; L = d<.02 ? .3 : min(L,58.);
        float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*mod(floor(time*60.),64.),vec2(.06711056,.00583715)))); float st=L/float(STEPS), acc=0., tr=1.;
        for(int i=0;i<STEPS;i++){ vec3 q=cam+dir*st*(float(i)+j); if(q.y>16.) break; vec4 s=sunMat*vec4(q,1.); float lit=step(s.z-.0006, texture2D(tSun,s.xy).r);
-        float n=texture2D(tNoise, q.xz*.045+vec2(time*.006,q.y*.07)).r; float den=.0085*exp(-max(q.y,0.)*.10)*(.35+1.5*smoothstep(.3,.75,n)); acc+=lit*den*tr; tr*=exp(-den*st); }
+        float n=texture2D(tNoise, q.xz*.045+vec2(time*.006,q.y*.07)).r; float den=.0060*exp(-max(q.y,0.)*.10)*(.35+1.5*smoothstep(.3,.75,n)); acc+=lit*den*tr; tr*=exp(-den*st); }
        float mu=dot(dir,sunDir), g=.62; float ph=(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5)*.0796; gl_FragColor=vec4(vec3(1.,.86,.62)*acc*st*(ph*4.2+.10),1.); }`, { ...u({ tDepth: null, iVP: new THREE.Matrix4(), cam: new THREE.Vector3(), time: 0 }), tSun: G.tSunDepth, sunMat: G.uSunMat, sunDir: G.uSunDir, tNoise: G.tNoise }, { STEPS: 22 });
     this.mBlur = FS(/* glsl */`uniform sampler2D t; uniform highp sampler2D tDepth; uniform vec2 px; void main(){ float d0=1./(1.0002-texture2D(tDepth,vUv).r); vec3 c=vec3(0); float w=0.; for(int x=-2;x<=2;x++) for(int y=-2;y<=2;y++){ vec2 uv=vUv+vec2(x,y)*px; float d=1./(1.0002-texture2D(tDepth,uv).r); float k=exp(-abs(d-d0)/d0*9.); c+=texture2D(t,uv).rgb*k; w+=k; } gl_FragColor=vec4(c/w,1.); }`, u({ t: null, tDepth: null, px: px() }));
     this.mOut = FS(/* glsl */`uniform sampler2D tScene,tBloom,tVol; uniform highp sampler2D tDepth; uniform vec2 px; uniform float expo,hurt,ads,dead,time,vol,near,far,aspect,flash;

@@ -1,0 +1,123 @@
+// Game glue: loading, modes, waves, scoring, frame loop.
+import * as THREE from 'three';
+import { Gfx, G, patchDyn } from './gfx.js';
+import { Assets, Level } from './level.js';
+import { SoldierFactory } from './rig.js';
+import { Audio } from './audio.js';
+import { FX } from './fx.js';
+import { Ballistics, Arms, Grenades } from './weapons.js';
+import { Enemy, DIFF } from './enemy.js';
+import { Player } from './player.js';
+import { Range } from './range.js';
+import { Input } from './input.js';
+import { Hud, fmt } from './hud.js';
+import { VR } from './vr.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = s => document.querySelector(s), rnd = (a, b) => a + Math.random() * (b - a), { clamp, lerp } = THREE.MathUtils;
+const t1 = V(), t2 = V(), t3 = V(), DOWN = V(0, 1, 0);
+const store = { get() { try { return JSON.parse(localStorage.getItem('real_fps') || '{}'); } catch { return {}; } }, put(o) { try { localStorage.setItem('real_fps', JSON.stringify(o)); } catch { /* storage blocked */ } } };
+
+export class Game {
+  constructor() {
+    const mobile = matchMedia('(pointer: coarse)').matches; this.set = { sens: 1, vol: .8, quality: 'auto', diff: 'normal', invert: false, adsToggle: false, vrEasy: true, vrTurn: 'snap', vrVignette: true, best: {}, ...store.get() };
+    this.state = 'load'; this.mode = 'ops'; this.time = 0; this.frame = 0; this.enemies = []; this.waves = 6; this.wave = 0; this.queue = 0; this.ev = 1.7; this.indoor = 0; this.torch = false; this.mobile = mobile; this.stats = {}; this.slow = 1;
+    this.gfx = new Gfx($('#view')); this.audio = new Audio(); this.audio.vol = this.set.vol; this.audio.lite = mobile; this.applyQuality();
+  }
+  applyQuality() { const q = this.set.quality; this.auto = q === 'auto'; this.gfx.scale = 1; this.gfx.setQuality(q === 'auto' ? (this.mobile ? 0 : 2) : { low: 0, mid: 1, high: 2 }[q] ?? 1); this.perf = { t: 0, n: 0, cool: 3 }; }
+  save() { store.put(this.set); }
+  async load() {
+    const g = this.gfx, bar = $('#bar i'), A = new Assets(g.renderer, k => { bar.style.transform = `scaleX(${k})`; }); this.level = new Level();
+    const T = (n, o) => A.tex('tex/' + n, o), c = { srgb: true };
+    const [, , sg, sj, wg, hg, clothC, clothN, bootC, fab, gc, gn, go, smoke, decC, decN] = await Promise.all([this.level.load(A, g), this.audio.load(A), A.glb('soldier.glb'), A.json('soldier.json'), A.glb('weapons.glb'), A.glb('hands.glb'), T('cloth_c.jpg', c), T('cloth_n.jpg'), T('boot_c.jpg', c), A.set('fabric'), T('gun_c.jpg', c), T('gun_n.jpg'), T('gun_o.jpg'), T('smoke.png', { rep: false }), T('decal_c.png', { srgb: true, rep: false }), T('decal_n.jpg', { rep: false })]);
+    g.bakeSunDepth(this.level.geos, this.mobile ? 2048 : 4096); const geo = {}; wg.scene.traverse(o => o.isMesh && (geo[o.name] = o.geometry)); const tex = { clothC, clothN, bootC, fab };
+    const gunMat = (amb, view = false) => patchDyn(new THREE.MeshStandardMaterial({ map: gc, normalMap: gn, roughnessMap: go, metalnessMap: go, metalness: 1, roughness: 1 }), { amb, view });
+    this.factory = new SoldierFactory(sg, sj, tex, geo.rifle_lod, gunMat); this.fx = new FX(g, this.level, this.audio, { smoke, decC, decN }, geo, gunMat); this.ball = new Ballistics(this.level, this.fx, this.audio);
+    this.arms = new Arms(g, this.level, this.fx, this.audio, this.ball, geo, hg, tex, gunMat); this.arms.zero = 0; this.nades = new Grenades(g, this.level, this.fx, this.audio, geo.grenade, gunMat);
+    this.player = new Player(this); this.range = new Range(this); this.input = new Input(this, $('#view'), document.body); this.hud = new Hud(this); this.vr = new VR(this); this.menuSetup();
+    // two sentries give the title screen some life and keep every shader variant compiled
+    this.extras = [[-.9, 24.6, -.35, 0], [2.3, 22.4, .5, .0]].map(([x, z, y, a]) => { const s = this.factory.make(new THREE.Color(1, 1, 1)); s.root.position.set(x, 0, z); s.root.rotation.y = y; s.aim = a; this.level.sampleAmb(V(x, 1.1, z), s.amb.value); g.scene.add(s.root); return s; });
+    addEventListener('resize', () => g.resize()); this.fx.muzzle(V(0, -5, 0), DOWN); this.menuCam(0); this.sunFollow(); try { await g.renderer.compileAsync(g.scene, g.camera); } catch { /* falls back to lazy compile */ }
+    this.go('menu'); this.last = performance.now(); g.renderer.setAnimationLoop((t, f) => this.tick(t, f));
+  }
+  // ---------------------------------------------------------------- state
+  go(s) {
+    this.state = s; document.body.dataset.state = s; for (const id of ['load', 'menu', 'pause', 'over']) $('#' + id).hidden = id !== s; const play = s === 'play'; this.hud?.show((play || s === 'pause') && !this.vr?.on); if (this.input) { this.input.el.hidden = !(play && this.input.touch); if (!play) this.input.unlock(); } this.arms && (this.arms.root.visible = play || s === 'pause' || (s === 'over' && !this.player.dead)); this.extras?.forEach(e => { e.root.visible = s === 'menu'; }); this.vr?.menu(s);
+  }
+  start(mode) {
+    this.audio.start(); this.mode = mode; this.clear(); this.player.reset(); this.arms.reset(); this.wave = 0; this.queue = 0; this.next = 4; this.stats = { shots: 0, hits: 0, heads: 0, kills: 0, time: 0 }; this.go('play'); if (!this.vr.on) this.input.lock(); this.gfx.fx.dead = 0; this.slow = 1;
+    if (mode === 'range') { this.range.start(); this.arms.w.rifle.reserve = 600; this.arms.w.pistol.reserve = 200; this.hud.msg('射撃訓練', '90秒間、立ち上がる鋼板を撃ち倒してください'); } else { this.range.show(false); this.hud.msg('第七廃工廠', '敷地内の武装勢力をすべて排除してください', 4); this.audio.play('radio*', { gain: .5, vary: 0 }); }
+  }
+  clear() { this.enemies.forEach(e => e.remove()); this.enemies = []; this.ball.list.length = 0; this.nades.clear(); this.fx.clear(); this.hud.clear(); this.throwT = -1; this.input.crouchT = false; }
+  pause() { if (this.state === 'play') this.go('pause'); }
+  resume() { if (this.state !== 'pause') return; this.audio.start(); this.go('play'); if (!this.vr.on) this.input.lock(); }
+  toMenu() { this.clear(); this.range.show(false); this.gfx.fx.dead = 0; this.go('menu'); }
+  onDeath() { this.arms.root.visible = false; this.audio.ringing(.8); this.slow = .35; setTimeout(() => this.state === 'play' && this.finish(false), 2600); }
+  finish(win) {
+    const s = this.stats, acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0, r = this.mode === 'range'; const rows = r ? [['得点', this.range.points], ['命中', this.range.hits + '枚'], ['命中率', acc + '%'], ['頭部命中', s.heads]] : [['到達', `第${this.wave}波`], ['撃破', s.kills], ['命中率', acc + '%'], ['頭部命中', s.heads], ['時間', fmt(s.time)]];
+    const key = r ? 'range' : 'ops_' + this.set.diff, score = r ? this.range.points : s.kills * 100 + s.heads * 50 + (win ? 1000 : 0), old = this.set.best[key] || 0; if (score > old) { this.set.best = { ...this.set.best, [key]: score }; this.save(); } if (r) this.audio.play('beep', { gain: .8, rate: .8, vary: 0 });
+    this.result = { title: r ? '訓練終了' : win ? '制圧完了' : '戦死', rows, best: Math.max(score, old), score }; $('#over h2').textContent = this.result.title; $('#over dl').replaceChildren(...[...rows, ['スコア', score], ['自己ベスト', this.result.best]].flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; })); this.slow = 1; this.go('over');
+  }
+  menuSetup() {
+    const on = (id, f) => $(id).addEventListener('click', () => { this.audio.start(); f(); }); on('#b-ops', () => this.start('ops')); on('#b-range', () => this.start('range')); on('#b-resume', () => this.resume()); on('#b-quit', () => this.toMenu()); on('#b-again', () => this.start(this.mode)); on('#b-menu', () => this.toMenu()); on('#b-vr', () => this.vr.enter());
+    document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const d = $('#' + b.dataset.open); d.hidden = false; d.querySelector('button').focus(); })); document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { b.closest('.sheet').hidden = true; }));
+    document.querySelectorAll('[data-set]').forEach(e => { const k = e.dataset.set, chk = e.type === 'checkbox'; if (chk) e.checked = this.set[k]; else e.value = this.set[k]; e.addEventListener('input', () => { this.set[k] = chk ? e.checked : e.type === 'range' ? +e.value : e.value; if (k === 'vol') this.audio.setVolume(this.set.vol); if (k === 'quality') this.applyQuality(); this.save(); }); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && !this.vr.on) this.pause(); });
+  }
+  // ---------------------------------------------------------------- combat events
+  remaining() { return this.queue + this.enemies.filter(e => !e.dead).length; }
+  spread() { const a = this.arms, d = a.cur.d, P = this.player; return lerp(d.spread * (P.crouched ? .7 : 1) * (1 + P.speed * .22 + (P.ground ? 0 : 1.5)), .0007 + P.speed * .0006, a.ads); }
+  fired(vr) { this.stats.shots++; const P = this.player; for (const e of this.enemies) { const d = e.pos.distanceTo(P.pos); if (d < 70) e.hear(P.pos, 1.5 + d * .13); } if (!vr) { this.arms.kick(); P.recoil(this.arms.cur.d, this.arms.ads); } }
+  nearMiss(p) { for (const e of this.enemies) if (!e.dead && e.eye(t3).distanceToSquared(p) < 6) { e.supp = Math.min(1, e.supp + .45); e.hear(this.player.pos, 3); } }
+  hitEnemy(s, part, b, d) {
+    const head = part === 'head', n = b.dmg * b.e * (head ? 3.6 : part === 'limb' ? .55 : 1) * rnd(.93, 1.08); this.stats.hits++; if (head) this.stats.heads++; this.audio.play('flesh*', { pos: b.p, ref: 5, gain: 1 }); const kill = s.damage(n, part, d, b.p); this.hud.hit(kill, head); this.vr.hit?.(kill); this.audio.play('hit', { gain: head ? .5 : .32, rate: head ? 1.25 : 1, vary: 0, wet: 0 });
+    if (kill) this.killed(s, head ? '頭部' : '', Math.round(s.pos.distanceTo(this.player.pos)));
+  }
+  killed(s, how, dist) { this.stats.kills++; this.audio.play('kill', { gain: .35, vary: 0, wet: 0 }); this.hud.feed(`敵を排除 ${how} ${dist}m`.replace('  ', ' ')); }
+  onPlate(t, b) { const d = b.dist, q = this.time - t.born; this.range.hits++; this.stats.hits++; const head = b.p.y > .62 + .70; if (head) this.stats.heads++; const pt = Math.round((60 + d * 3) * clamp(1.5 - q * .16, .5, 1.5) * (head ? 1.5 : 1)); this.range.points += pt; this.hud.hit(true, head); this.vr.hit?.(true); this.hud.feed(`+${pt}　${Math.round(d)}m${head ? ' 頭部' : ''}`); }
+  onHurt(n, v, owner) { if (owner) this.hud.hurtFrom(owner.pos); this.gfx.fx.hurt = Math.min(1, this.gfx.fx.hurt + n * .022); this.vr.hurt?.(n); }
+  explosion(p) {
+    const at = t1.copy(p).setY(p.y + .3).clone(), P = this.player, d = P.head.distanceTo(p); for (const e of this.enemies) { if (e.dead) continue; const c = e.pos.clone().setY(1.0), q = c.distanceTo(p); if (q > 10) { e.hear(p, 5); continue; } const cov = this.level.blocked(at, c) && this.level.blocked(at, e.eye(V())) ? .12 : 1; const n = 230 * Math.max(0, 1 - q / 9.5) ** 1.4 * cov; if (n > 3) { const dir = c.clone().sub(p).setY(.7).normalize(); this.stats.hits += 0; if (e.damage(n, 'torso', dir, c)) { this.hud.hit(true); this.killed(e, '爆発', Math.round(e.pos.distanceTo(P.pos))); } else this.hud.hit(false); } }
+    if (d < 9.5 && !P.dead) { const cov = this.level.blocked(at, P.head) && this.level.blocked(at, P.chest(V())) ? .12 : 1; const n = 190 * (1 - d / 9.5) ** 1.5 * cov; if (n > 2) P.damage(n, t2.subVectors(P.head, p), { pos: p.clone() }); } P.shake = Math.min(1.6, P.shake + 7 / (d + 2)); if (d < 12) this.audio.ringing(clamp(1 - d / 13, 0, .9));
+  }
+  // ---------------------------------------------------------------- waves
+  spawnWaves(dt) {
+    const alive = this.enemies.filter(e => !e.dead).length; if (this.queue === 0 && alive === 0) { if (this.wave > 0 && !this.cleared) { this.cleared = true; this.next = 6.5; if (this.wave >= this.waves) { this.hud.msg('敷地を制圧', '残敵なし'); this.next = 3.5; } else { this.resupply(); this.hud.msg(`第${this.wave}波を撃退`, '弾薬を補給しました。次の接近に備えてください', 4.5); } } if ((this.next -= dt) <= 0) { if (this.wave >= this.waves) { this.finish(true); return; } this.wave++; this.cleared = false; this.queue = [3, 4, 5, 6, 8, 10][this.wave - 1]; this.spT = 0; this.hud.msg(`第${this.wave}波`, `敵兵 ${this.queue}名`, 2.6); this.audio.play('radio*', { gain: .4, vary: 0 }); } }
+    if (this.queue > 0 && alive < (this.wave > 4 ? 6 : 5) && (this.spT -= dt) <= 0) { const p = this.spawnPoint(); if (p) { this.queue--; this.spT = rnd(.15, .5); const e = new Enemy(this, p, DIFF[this.set.diff]); if (this.wave > 1 || Math.random() < .5) { e.known = this.player.pos.clone().add(V(rnd(-7, 7), 0, rnd(-7, 7))); e.knownT = this.time + rnd(1, 5); } this.enemies.push(e); } }
+    const dead = this.enemies.filter(e => e.dead && e.deadT > 6); if (dead.length > 7) { this.camDir(t2); const e = dead.find(e => t1.subVectors(e.pos, this.player.head).normalize().dot(t2) < .3) || (dead.length > 11 && dead[0]); if (e) { e.remove(); this.enemies.splice(this.enemies.indexOf(e), 1); } }
+  }
+  spawnPoint() { const L = this.level, P = this.player; for (let k = 0; k < 60; k++) { const p = L.cellPos(L.freeCells[Math.random() * L.freeCells.length | 0], V()), d = p.distanceTo(P.pos); if (d < 24 || d > 62 || this.enemies.some(e => !e.dead && e.pos.distanceTo(p) < 2.5)) continue; if (!L.blocked(t1.copy(p).setY(1.6), P.head) || !L.blocked(t1.copy(p).setY(.6), P.head)) continue; return p; } return null; }
+  resupply() { for (const w of Object.values(this.arms.w)) w.reserve = Math.max(w.reserve, w.d.reserve); this.arms.nades = Math.max(3, this.arms.nades); }
+  // ---------------------------------------------------------------- frame
+  camDir(o) { return this.gfx.camera.getWorldDirection(o); }
+  menuCam(t) { const c = this.gfx.camera, a = Math.sin(t * .07) * .35; c.position.set(1.0 + a * 2.2, 1.42 + Math.sin(t * .11) * .06, 28.3); c.lookAt(-.2 + a * .3, 1.42, 20); c.fov = 42; c.updateProjectionMatrix(); c.updateMatrixWorld(); }
+  flat(dt) {
+    const g = this.gfx, P = this.player, A = this.arms, cam = g.camera, i = this.input.read(dt); if (P.dead) { P.update(dt, i); return; }
+    const adsW = i.ads && !P.sprint; P.update(dt, { ...i, ads: adsW }); const dir = this.camDir(t1).clone(); const wall = this.level.ray(P.head, dir, .62);
+    if (i.reload) A.startReload(); if (i.one) A.select('rifle'); if (i.two) A.select('pistol'); if (i.swap) A.select(A.cur.k === 'rifle' ? 'pistol' : 'rifle'); if (i.mode && A.cur.k === 'rifle') { A.cur.auto = !A.cur.auto; this.audio.play('sel', { vary: 0 }); } if (i.torch) { this.torch = !this.torch; this.audio.play('sel', { gain: .6, rate: 1.3 }); }
+    if (i.nade && A.nades > 0 && A.nade < 0 && A.rel < 0 && A.sw < 0) { A.nade = 0; A.nades--; this.throwT = .50; this.audio.play('pin'); } if (this.throwT > 0 && (this.throwT -= dt) <= 0) { this.audio.play('throw', { gain: .8 }); const o = P.head.clone().addScaledVector(dir, .45); if (this.level.blocked(P.head, o)) o.copy(P.head); this.nades.throw(o, dir.clone().multiplyScalar(15.5).add(V(0, 3.2, 0)).addScaledVector(P.vel, .7)); }
+    if (i.press || i.fire) { if (P.sprint) P.sprint = false; if (A.tryFire(i.press, i.fire, P.head, dir, this.spread())) this.fired(); else if (i.press && A.cur.ammo === 0 && A.cur.reserve > 0 && A.rel < 0) setTimeout(() => this.state === 'play' && A.startReload(), 180); }
+    A.update(dt, cam, { ads: adsW, sprint: P.sprint && P.speed > 3.4 && !i.fire, blocked: !!wall, speed: P.ground ? P.speed : 0, time: this.time, dx: P.dx, dy: P.dy, lean: P.lean, fall: P.landK * 2 + (P.ground ? 0 : .4), trig: i.fire ? 1 : 0 });
+    const a = A.ads * A.ads * (3 - 2 * A.ads), f = lerp(72 + (P.sprint ? 4 : 0), A.cur.d.fov, a); this.fov = lerp(this.fov || 72, f, 1 - Math.exp(-dt * 18)); const asp = cam.aspect < 1 ? 1.18 : 1; if (Math.abs(cam.fov - this.fov * asp) > .01) { cam.fov = this.fov * asp; cam.updateProjectionMatrix(); } g.fx.ads = a;
+    t2.set(1, 0, 0).applyQuaternion(cam.quaternion); this.aimTorch(t1.copy(P.head).addScaledVector(dir, .3).addScaledVector(t2, .07), dir);
+  }
+  aimTorch(p, d) { const T = this.gfx.torch; T.intensity = this.torch ? 95 : 0; T.position.copy(p); T.target.position.copy(p).addScaledVector(d, 5); T.updateMatrixWorld(); T.target.updateMatrixWorld(); }
+  sunFollow() { const s = this.gfx.sun, c = this.gfx.camera; t1.setFromMatrixPosition(c.matrixWorld); this.camDir(t2); t1.addScaledVector(t2.setY(0).normalize(), 15); t1.set(Math.round(t1.x * 2) / 2, 0, Math.round(t1.z * 2) / 2); s.target.position.copy(t1); s.position.copy(t1).addScaledVector(G.uSunDir.value, 60); s.updateMatrixWorld(); s.target.updateMatrixWorld(); }
+  /** eye adaptation from what the camera is looking at + whether there is a roof above */
+  adapt(dt, now) {
+    const L = this.level, cam = this.gfx.camera, a = this._a ??= Array.from({ length: 6 }, () => V()), h = t3.setFromMatrixPosition(cam.matrixWorld); let sum = 0, w = 0; const q = cam.quaternion, wq = cam.getWorldQuaternion(this._q ??= new THREE.Quaternion());
+    for (const [x, y, k] of [[0, 0, 2], [.45, .05, 1], [-.45, .05, 1], [0, -.3, 1], [0, .3, 1]]) { const d = t1.set(x, y, -1).normalize().applyQuaternion(wq), r = L.ray(h, d, 60); let l = 1.25; if (r) { const p = t2.copy(r.point).addScaledVector(r.normal, .15); L.sampleAmb(p, a); l = a.reduce((s, c) => s + c.x * .25 + c.y * .65 + c.z * .1, 0) / 6; const nl = r.normal.dot(G.uSunDir.value); if (nl > 0 && !L.blocked(p, d.copy(p).addScaledVector(G.uSunDir.value, 70))) l += nl * 1.5; } sum += Math.log(l + .02) * k; w += k; }
+    this.lum = Math.exp(sum / w); const target = clamp(1.75 * Math.pow(1.0 / this.lum, .80), 1.15, 9.5); this.ev = now ? target : this.ev + (target - this.ev) * (1 - Math.exp(-dt * (target < this.ev ? 2.6 : 1.3))); this.gfx.exposure = this.ev;
+    let roof = 0; for (const [x, z] of [[0, 0], [2, 1], [-1.5, 2], [1, -2]]) if (L.ray(h, t1.set(x, 6, z).normalize(), 14)) roof++; this.indoor += (roof / 4 - this.indoor) * .35; this.audio.setIndoor(this.indoor);
+  }
+  perfTick(dt) { const p = this.perf; if (!this.auto || document.hidden || this.vr.on) return; if ((p.cool -= dt) > 0) return; p.t += dt; if (++p.n < 90) return; const ms = p.t / p.n * 1000; p.t = p.n = 0; const g = this.gfx; if (ms > 25) { if (g.scale > .7) { g.scale = Math.max(.65, g.scale - (ms > 40 ? .3 : .15)); g.resize(); } else if (g.quality > 0) { g.scale = .85; g.setQuality(g.quality - 1); } p.cool = 1; } }
+  tick(ms, frame) { const dt = clamp((ms - this.last) / 1000, .0005, .1); this.last = ms; this.step(Math.min(dt, .05), frame); this.perfTick(dt); }
+  step(real, frame) {
+    const g = this.gfx; this.frame++; const play = this.state === 'play', dt = real * (play ? this.slow : 1); this.clock = (this.clock || 0) + real; this.vr.begin(real, frame);
+    if (play) { this.time += dt; if (!this.player.dead) this.stats.time += dt; if (this.vr.on) this.vr.play(dt); else this.flat(dt); if (this.mode === 'ops' && !this.player.dead) this.spawnWaves(dt); this.level && this.enemies.forEach(e => e.update(dt)); this.ball.update(dt, this); this.nades.update(dt, this); }
+    else if (this.state === 'menu') { if (!this.vr.on) this.menuCam(this.clock); this.extras.forEach((s, i) => { s.update(real); s.turn = 0; }); }
+    if (this.state !== 'pause') { this.range.update(dt); this.fx.update(dt, g.camera); }
+    const F = g.fx, low = play && !this.player.dead ? clamp((45 - this.player.hp) / 45, 0, 1) * .5 : 0; F.hurt += (low - F.hurt) * (1 - Math.exp(-real * 2.2)); F.dead += ((this.player.dead && (play || this.state === 'over') ? 1 : 0) - F.dead) * (1 - Math.exp(-real * 2)); if (!play) F.ads = 0;
+    this.sunFollow(); if (this.frame % 4 === 1 || this.frame < 4) this.adapt(real * 4, this.frame < 4 || this.lastState !== this.state); this.lastState = this.state; this.audio.listener(g.camera); if (play && !this.vr.on) this.hud.update(real); this.vr.end(real); g.render(real, this.clock);
+  }
+}
+const game = window.game = new Game();
+game.load().catch(e => { console.error(e); $('#load p').textContent = '読み込みに失敗しました。ページを再読み込みしてください。（' + (e.message || e) + '）'; });
