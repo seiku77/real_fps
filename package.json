@@ -1,0 +1,8 @@
+{
+  "name": "real_fps",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node tools/serve.mjs 8080", "test": "node test/smoke.mjs" },
+  "devDependencies": { "iwer": "2.10.0", "three": "0.188.0", "three-mesh-bvh": "0.10.1" }
+}
