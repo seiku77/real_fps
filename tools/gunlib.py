@@ -1,4 +1,4 @@
-"""Shared weapon-modelling kit: shape helpers, materials, texture bake, mesh export. Used by weapons.py and ww2.py. y = forward, z = up, metres, bore axis at z=0."""
+"""Shared weapon-modelling kit: shape helpers, materials, texture bake, mesh export. Used by weapons.py, ww2.py and jp.py. y = forward, z = up, metres, bore axis at z=0."""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy, bmesh, numpy as np, glbio
@@ -79,6 +79,23 @@ def loft(st_, axis='y', n=40, m=0, pw=2.4):
         for j in range(n): bm.faces.new((R[i][j], R[i][(j + 1) % n], R[i + 1][(j + 1) % n], R[i + 1][j]))
     bm.faces.new(R[0][::-1]); bm.faces.new(R[-1]); return bm
 
+# ---- parts common to the historical weapons
+sp = lambda a: [(-x, z) for x, z in a[::-1]]  # mirror a half section
+def strap(path, h, x, part, t=.0030):
+    """leather sling hanging beside the stock: (y, z) centre line"""
+    p = np.array(path, float); d = np.gradient(p, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); n = np.stack([-d[:, 1], d[:, 0]], 1) * h / 2; mk(prof([*map(tuple, p + n), *map(tuple, (p - n)[::-1])], t, x), 'leather', part, .0008, 2, (), 50)
+def sag(y0, z0, y1, z1, s, n=25): t = np.linspace(0, 1, n); return [(y0 + (y1 - y0) * a, z0 + (z1 - z0) * a - s * 4 * a * (1 - a)) for a in t]
+def rnd_(part, x, y, z, kind):
+    """one cartridge, base at y, pointing forward"""
+    if kind == 'rifle': mk(lathe([(.0056, 0), (.0060, .0004), (.0060, .0013), (.0052, .0020), (.0059, .0036), (.0056, .0490), (.0043, .0540), (.0043, .0625)], (x, y, z), n=16), 'brass', part); mk(lathe([(.0039, 0), (.0038, .0040), (.0026, .0140), (.0012, .0200), (.0004, .0215)], (x, y + .0620, z), n=14), 'copper', part)
+    else: r, l, b = dict(p45=(.0060, .0228, .0095), p9=(.0049, .0190, .0105))[kind]; mk(lathe([(r * .96, 0), (r, .0004), (r, .0012), (r * .88, .0019), (r, .0030), (r, l)], (x, y, z), n=16), 'brass', part); mk(lathe([(r * .94, 0), (r * .86, b * .4), (r * .5, b * .85), (r * .15, b)], (x, y + l - .0003, z), n=14), 'copper', part)
+def slotscrew(p, d, r=.0042, part=None, mat='blued'): q = Vector(d); h = .0014; c = cut(box(0, 0, 0, r * 2.4, .0009, .0012)); c.matrix_world = Matrix.Translation(Vector(p) + q * h * .9) @ q.to_track_quat('Z', 'Y').to_matrix().to_4x4() @ Matrix.Rotation(.6, 4, 'Z'); bpy.context.view_layer.update(); mk(cyl(p, d, r, h * 2, 24), mat, part, .0004, 2, [c])
+def guard(pts, part, mat, w=.0125, t=.0030): 
+    from scipy.interpolate import splprep, splev
+    p = np.array(pts).T; tck, _ = splprep(p, s=0, k=3); q = np.array(splev(np.linspace(0, 1, 36), tck)).T; mk(sweep(q, w, t), mat, part, .0009, 2, (), 40)
+def trig(part, y, z, mat, l=.024, w=.0080): guard([(y - .001, z), (y - .0025, z - l * .35), (y - .0008, z - l * .70), (y + .0045, z - l)], part, mat, w, .0042)
+def ring(p, r0, r1, l, part, mat, n=40, d=Y): h = min(.0006, (r1 - r0) * .3); mk(lathe([(r0, 0), (r1 - h, 0), (r1, h), (r1, l - h), (r1 - h, l), (r0, l)], p, d, n, True), mat, part, 0, 2, (), 40)
+
 # ================= join, unwrap, bake
 objs, a_ = {}, {}; pt = np.array([PAINT.get(m, 0) for m in M], np.float32)
 def assemble():
@@ -105,13 +122,23 @@ def grain(names, RES, near, hole, q):
         for kk, oo in objs.items(): oo.hide_render = kk != k
         bpy.ops.object.select_all(action='DESELECT'); o = objs[k]; o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='EMIT', use_clear=False)
     g = np.empty(RES * RES * 4, np.float32); img.pixels.foreach_get(g); g = g.reshape(RES, RES, 4)[::-1]; bpy.data.images.remove(img); nt.links.new(old, em.inputs[0]); sc.cycles.samples = s0; return g[q[0], q[1], :3]
+def tiny(k, RES, lim=6):
+    """islands of a few texels can miss the bake and would then show whatever lies next to them: point them at the middle of the largest face of the same material"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    me = objs[k].data; n = len(me.loops); m = len(me.polygons); uv = np.empty(n * 2, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); vi = np.empty(n, np.int32); me.loops.foreach_get('vertex_index', vi); f = np.repeat(np.arange(m), 3); assert n == m * 3
+    _, node = np.unique(np.column_stack([vi, np.round(uv * RES * 8).astype(np.int64)]), axis=0, return_inverse=True); node = node.ravel(); N = node.max() + 1; _, lab = connected_components(coo_matrix((np.ones(n), (f, node + m)), shape=(m + N, m + N)), directed=False); lab = lab[:m]
+    t = uv.reshape(m, 3, 2) * RES; e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]; ar = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) / 2; tot = np.bincount(lab, ar); bad = (tot[lab] < lim) & (a_[k] != MI['mark']); out = uv.reshape(m, 3, 2).copy()
+    for i in np.unique(a_[k][bad]):
+        c = np.where((a_[k] == i) & ~bad)[0]
+        if len(c): out[bad & (a_[k] == i)] = out[c[np.argmax(ar[c])]].mean(0)
+    me.uv_layers[0].data.foreach_set('uv', out.ravel()); print(k, 'tiny faces', int(bad.sum()), 'of', m, flush=True)
 def atlas(names, RES, nm, near):
     """unwrap + bake + shade one texture set. near(k): the parts baked together with k, always seen next to it"""
     import time; t0 = time.time()
     bpy.ops.object.select_all(action='DESELECT')
     for k in names:
         objs[k].select_set(True); bpy.context.view_layer.objects.active = objs[k]; me = objs[k].data; sel = a_[k] != MI['mark']; me.polygons.foreach_set('select', sel); ed = np.zeros(len(me.edges), bool); lt = np.empty(len(me.loops), np.int32); me.loops.foreach_get('edge_index', lt); lp = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', lp); q = np.repeat(sel, [p.loop_total for p in me.polygons]); ed[lt[q]] = True; ve = np.zeros(len(me.vertices), bool); ve[lp[q]] = True; me.edges.foreach_set('select', ed); me.vertices.foreach_set('select', ve)
-    bpy.context.tool_settings.mesh_select_mode = (False, False, True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=np.radians(55), island_margin=.0010, area_weight=0, correct_aspect=True, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.context.tool_settings.mesh_select_mode = (False, False, True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=np.radians(55), island_margin=.0010, area_weight=0, correct_aspect=True, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT'); [tiny(k, RES) for k in names]
     img = bpy.data.images.new(nm, RES, RES, float_buffer=True); img.colorspace_settings.name = 'Non-Color'; img.generated_color = (1, 1, 1, 1); tx.image = img  # red 1 = nothing baked here
     for i, k in enumerate(names):  # each part with the neighbours it is always seen with, so detached parts do not darken one another
         grp = near(k)

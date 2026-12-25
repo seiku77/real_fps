@@ -77,7 +77,7 @@ export class VR {
   /** live scope picture while either eye is behind the eyepiece */
   scope(w, d, gq, dir) {
     const S = this.g.gfx.scope, r = V(1, 0, 0).applyQuaternion(this.head.q).multiplyScalar(.032); const a = w.lens.look(t1.copy(this.head.p).add(r), d.zero), b = w.lens.look(t1.copy(this.head.p).sub(r), d.zero); S.on = !!(a || b); w.lens.m.uniforms.live.value = S.on ? 1 : 0;
-    if (S.on) { S.cam.position.copy(t1.set(0, d.lens.y, 0).applyQuaternion(gq).add(this.gp)); S.cam.quaternion.copy(gq).multiply(q1.setFromAxisAngle(t1.set(1, 0, 0), -d.zero)); S.set(d.lens.fov); }
+    if (S.on) { S.cam.position.copy(t1.set(d.lens.x || 0, d.lens.y, 0).applyQuaternion(gq).add(this.gp)); S.cam.quaternion.copy(gq).multiply(q1.setFromAxisAngle(t1.set(1, 0, 0), -d.zero)); S.set(d.lens.fov); }
   }
   insert(w, p) { this.g.audio.play(w.d.load === 'top' ? (w.d.act === 'bolt' ? 'strip' : 'clipin') : 'magin', { pos: p, gain: 1, ref: 1 }); this.g.arms.fillMag(); w.magIn = true; w.mag.visible = true; w.mag.position.set(0, 0, 0); this.pulse('right', .5, 35); if (w.k === 'garand') this.shut(w, .08); }
   shut(w, delay = 0) { w.locked = false; w.need = false; w.cyc = w.d.open ? 1 : .5; this.g.audio.play(w.d.release, { pos: this.gp, gain: .95, ref: 1, delay }); this.pulse('right', .5, 40); }

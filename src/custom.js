@@ -10,6 +10,10 @@ const VIEW = { // pivot on the weapon (gun space) and distance for each group of
   kar98k: { all: [0, 0, -.2, 1.22], optic: [0, .03, -.08, .72], sling: [0, -.04, -.05, 1.2], finish: [0, 0, -.2, 1.22] },
   thompson: { all: [0, -.03, -.06, 1.22], mag: [0, -.10, -.08, .80], finish: [0, -.03, -.06, 1.16] },
   mp40: { all: [0, -.05, -.06, 1.22], stock: [0, -.05, .14, .90], finish: [0, -.05, -.02, .84] },
+  type99: { all: [0, 0, -.2, 1.22], optic: [0, .02, -.05, .66], cover: [0, 0, -.06, .60], muzzle: [0, 0, -.72, .90], sling: [0, -.05, -.05, 1.2], finish: [0, 0, -.2, 1.22] },
+  type100: { all: [0, -.03, -.1, 1.22], sling: [0, -.04, -.05, 1.1], finish: [0, -.03, -.1, 1.16] },
+  type99mg: { all: [0, .02, -.25, 1.28], bipod: [0, -.08, -.48, 1.05], finish: [0, .02, -.2, 1.22] },
+  nambu: { all: [0, -.045, -.02, .56], finish: [0, -.045, .0, .52] },
   colt: { all: [0, -.045, .0, .56], finish: [0, -.045, .02, .48] },
   pistol: { all: [0, -.045, .0, .56], optic: [0, .01, .02, .40], muzzle: [0, 0, -.11, .52], mag: [0, -.08, .05, .48], rail: [0, -.03, -.06, .42], finish: [0, -.045, 0, .52] },
 };
@@ -49,7 +53,7 @@ export class Custom {
     $('#c-stats').replaceChildren(...stats(DEFS[k], k, this.lo[k]).map(([n, v, t], i) => { const r = el('div'), bar = el('i'), a = el('b'), m = el('u'), D = v - base[i][1]; a.style.width = v * 100 + '%'; a.className = D > .01 ? 'up' : D < -.01 ? 'down' : ''; m.style.left = base[i][1] * 100 + '%'; bar.append(a, m); r.append(el('span', '', n), bar, el('em', '', t || (D > .01 ? '↑' : D < -.01 ? '↓' : ''))); return r; }));
   }
   /** pivot and distance; whole-weapon views follow the real length (silencer, stock) */
-  frame() { const P = VIEW[this.k][this.slot]; if (this.slot !== 'all' && this.slot !== 'finish') return P; const d = resolve(DEFS[this.k], this.k, this.lo[this.k]), a = d.bore.z, b = d.butt + d.stockZ; return [P[0], P[1], (a + b) / 2, P[3] * Math.max(1, (b - a) / (d.long ? .72 : .24))]; }
+  frame() { const P = VIEW[this.k][this.slot]; if (this.slot !== 'all' && this.slot !== 'finish') return P; const d = resolve(DEFS[this.k], this.k, this.lo[this.k]), a = d.tip ?? d.bore.z, b = d.butt + d.stockZ; return [P[0], P[1], (a + b) / 2, P[3] * Math.max(1, (b - a) / (d.long ? .72 : .24))]; }
   update(dt) {
     if (!this.open) return; this.t += dt; this.idle += dt; const e = 1 - Math.exp(-dt * 7), P = this.frame(), g = this.g.gfx, c = g.camera; this.at.lerp(V(P[0], P[1], P[2]), e); this.dist += (P[3] * this.zoom - this.dist) * e; const sway = this.idle > 1.5 ? Math.sin(this.t * .45) * .16 : 0; this.pivot.visible = true;
     if (this.g.vr.on) { const v = this.g.vr, a = v.h.right.ax[0]; this.ty += (Math.abs(a) > .16 ? a * 2.4 : .22) * dt; this.pivot.position.copy(v.gunSpot || this.spot); this.pivot.rotation.set(0, this.ty, 0); this.build.g.position.set(-VIEW[this.k].all[0], -VIEW[this.k].all[1], -VIEW[this.k].all[2]); this.pivot.updateMatrixWorld(true); this.g.level.sampleAmb(this.pivot.position, this.amb.value); return; }

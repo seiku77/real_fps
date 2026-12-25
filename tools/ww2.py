@@ -2,21 +2,6 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from gunlib import *
-sp = lambda a: [(-x, z) for x, z in a[::-1]]  # mirror a half section
-def strap(path, h, x, part, t=.0030):
-    """leather sling hanging beside the stock: (y, z) centre line"""
-    p = np.array(path, float); d = np.gradient(p, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); n = np.stack([-d[:, 1], d[:, 0]], 1) * h / 2; mk(prof([*map(tuple, p + n), *map(tuple, (p - n)[::-1])], t, x), 'leather', part, .0008, 2, (), 50)
-def sag(y0, z0, y1, z1, s, n=25): t = np.linspace(0, 1, n); return [(y0 + (y1 - y0) * a, z0 + (z1 - z0) * a - s * 4 * a * (1 - a)) for a in t]
-def rnd_(part, x, y, z, kind):
-    """one cartridge, base at y, pointing forward"""
-    if kind == 'rifle': mk(lathe([(.0056, 0), (.0060, .0004), (.0060, .0013), (.0052, .0020), (.0059, .0036), (.0056, .0490), (.0043, .0540), (.0043, .0625)], (x, y, z), n=16), 'brass', part); mk(lathe([(.0039, 0), (.0038, .0040), (.0026, .0140), (.0012, .0200), (.0004, .0215)], (x, y + .0620, z), n=14), 'copper', part)
-    else: r, l, b = dict(p45=(.0060, .0228, .0095), p9=(.0049, .0190, .0105))[kind]; mk(lathe([(r * .96, 0), (r, .0004), (r, .0012), (r * .88, .0019), (r, .0030), (r, l)], (x, y, z), n=16), 'brass', part); mk(lathe([(r * .94, 0), (r * .86, b * .4), (r * .5, b * .85), (r * .15, b)], (x, y + l - .0003, z), n=14), 'copper', part)
-def slotscrew(p, d, r=.0042, part=None, mat='blued'): q = Vector(d); h = .0014; c = cut(box(0, 0, 0, r * 2.4, .0009, .0012)); c.matrix_world = Matrix.Translation(Vector(p) + q * h * .9) @ q.to_track_quat('Z', 'Y').to_matrix().to_4x4() @ Matrix.Rotation(.6, 4, 'Z'); bpy.context.view_layer.update(); mk(cyl(p, d, r, h * 2, 24), mat, part, .0004, 2, [c])
-def guard(pts, part, mat, w=.0125, t=.0030): 
-    from scipy.interpolate import splprep, splev
-    p = np.array(pts).T; tck, _ = splprep(p, s=0, k=3); q = np.array(splev(np.linspace(0, 1, 36), tck)).T; mk(sweep(q, w, t), mat, part, .0009, 2, (), 40)
-def trig(part, y, z, mat, l=.024, w=.0080): guard([(y - .001, z), (y - .0025, z - l * .35), (y - .0008, z - l * .70), (y + .0045, z - l)], part, mat, w, .0042)
-def ring(p, r0, r1, l, part, mat, n=40, d=Y): h = min(.0006, (r1 - r0) * .3); mk(lathe([(r0, 0), (r1 - h, 0), (r1, h), (r1, l - h), (r1 - h, l), (r0, l)], p, d, n, True), mat, part, 0, 2, (), 40)
 
 # ================= M1 rifle: 1103 mm, 610 mm barrel
 P = 'ga_body'; ZS = .0315

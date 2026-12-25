@@ -17,7 +17,7 @@ const WOOD = tone('くるみ', '油仕上げのくるみ材', { id: 'light', nam
 const BAKE = tone('茶', '茶色のベークライト', { id: 'black', name: '黒', sw: '#1d1c1b', t: [.32, .75, 1.15], note: '黒いベークライト' }, { id: 'red', name: '赤茶', sw: '#7a2a1a', t: [2.1, 1.25, 1.1], note: '赤みの強いベークライト' });
 const SLING = m => ({ id: 'sling', name: '負い革', o: [{ id: 'none', name: 'なし', note: '軽い', m: [] }, { id: 'leather', name: '革', note: '構えた時に少し安定する', f: { rec: .95, ads: 1.04 }, m: [m] }] });
 /** which weapons can be carried in each hand slot */
-export const PRI = ['rifle', 'garand', 'kar98k', 'thompson', 'mp40'], SEC = ['pistol', 'colt'];
+export const PRI = ['rifle', 'garand', 'kar98k', 'thompson', 'mp40', 'type99', 'type100', 'type99mg'], SEC = ['pistol', 'colt', 'nambu'];
 export const L_VERT = frame([1, .02, -.22], [.06, 1, .10], [.001, -.066, -.226], -1);
 const L_ANGLE = frame([-.30, .92, .06], [-.62, -.12, -.78], [0, -.014, -.236], -1);
 export const SLOTS = {
@@ -96,7 +96,22 @@ export const SLOTS = {
     { id: 'stock', name: '銃床', o: [{ id: 'ext', name: '伸ばす', note: '肩に当てて安定させる', m: ['m_st_ext'], stockZ: 0 }, { id: 'fold', name: '折りたたむ', note: '取り回しは良いが、反動が大きい', f: { rec: 1.30, ads: .80, spr: .90 }, m: ['m_st_fold'], stockZ: -.200 }] },
     { id: 'finish', name: '樹脂部の色', o: BAKE },
   ],
+  type99: [
+    { id: 'optic', name: '照準器', o: [
+      { id: 'iron', name: '照門と照星', note: '標準の装備。穴の照門をのぞいて狙う', m: [] },
+      { id: 'scope', name: '4倍眼鏡', note: '狙撃用。左にずれて付くので、クリップもそのまま使える', f: { ads: 1.25, spr: 1.15 }, m: ['j_scope'], adsZ: -.150, adsFov: 62, sens: .32, vm: 40, lens: { kind: 4, x: -.0235, y: .047, z: .0530, r: [.0132, .0132], c: .0132, fov: 6.5, glass: [-.0235, .047, -.092, .0142, 0x3a4a6a, .94] } },
+    ] },
+    { id: 'cover', name: '遊底覆い', o: [{ id: 'on', name: 'あり', note: '砂や泥を防ぐ薄い鉄板。ボルトと一緒に動く', m: ['j_cover'] }, { id: 'off', name: 'なし', note: '音が鳴るのを嫌って外した兵士も多い。わずかに軽い', f: { ads: .97 }, m: [] }] },
+    { id: 'muzzle', name: '銃口', o: [{ id: 'none', name: 'なし', note: '標準の装備', m: [] }, { id: 'bayonet', name: '三十年式銃剣', note: '見た目の装備。先が重くなり、跳ね上がりが少し減る', f: { rec: .94, ads: 1.12 }, m: ['j_bayo'], tip: -1.162 }] },
+    SLING('j_sling'), { id: 'finish', name: '銃床の色', o: WOOD },
+  ],
+  type100: [SLING('h_sling'), { id: 'finish', name: '銃床の色', o: WOOD }],
+  type99mg: [
+    { id: 'bipod', name: '二脚', o: [{ id: 'fold', name: 'たたむ', note: '持ち歩く時の形', m: ['l_fold'] }, { id: 'open', name: '開く', note: '先が重くなって反動が減るが、取り回しは悪い', f: { rec: .84, ads: 1.12, spr: 1.08 }, m: ['l_open'] }] },
+    { id: 'finish', name: '銃床の色', o: WOOD },
+  ],
   colt: [{ id: 'finish', name: '握りの色', o: BAKE }],
+  nambu: [{ id: 'finish', name: '握りの色', o: WOOD }],
 };
 export const STANDARD = () => ({ ...Object.fromEntries(Object.entries(SLOTS).map(([k, s]) => [k, Object.fromEntries(s.map(x => [x.id, x.o[0].id]))])), pri: PRI[0], sec: SEC[0] });
 export const pick = (slot, id) => slot.o.find(o => o.id === id) || slot.o[0];
@@ -106,11 +121,11 @@ export function clean(lo) { const r = STANDARD(); for (const k in SLOTS) for (co
 export function resolve(base, k, lo) {
   const f = { rec: 1, spr: 1, ads: 1, rel: 1, loud: 1, dmg: 1 }, d = { ...base, meshes: [...base.core], lens: null, flash: 1, quiet: false, light: false, laser: null, stockZ: 0, sens: .62, strip: true, tint: null, finish: null, hand: base.set }, mags = [];
   for (const s of SLOTS[k]) {
-    const o = pick(s, lo[s.id]); for (const q in o.f || {}) f[q] *= o.f[q]; d.meshes.push(...(o.m || [])); for (const q of ['lens', 'flash', 'quiet', 'light', 'laser', 'stockZ', 'sens', 'hand', 'L', 'cap', 'strip']) if (o[q] !== undefined) d[q] = o[q];
+    const o = pick(s, lo[s.id]); for (const q in o.f || {}) f[q] *= o.f[q]; d.meshes.push(...(o.m || [])); for (const q of ['lens', 'flash', 'quiet', 'light', 'laser', 'stockZ', 'sens', 'hand', 'L', 'cap', 'strip', 'tip']) if (o[q] !== undefined) d[q] = o[q];
     if (o.mag) mags.push(o.mag); if (o.bore) d.bore = V(0, 0, o.bore); if (s.id === 'finish') { d.finish = o.c || null; d.tint = o.t || null; }
-    if (s.id === 'optic') { const y = o.sightY ?? o.lens?.y ?? -base.ads.y; d.ads = V(0, -y, o.adsZ ?? base.ads.z); if (o.vm) d.vmFov = [base.vmFov[0], o.vm]; if (o.adsFov) d.fov = o.adsFov; d.zero = y / (base.long ? 60 : 30); }
+    if (s.id === 'optic') { const y = o.sightY ?? o.lens?.y ?? -base.ads.y; d.ads = V(-(o.lens?.x || 0), -y, o.adsZ ?? base.ads.z); if (o.vm) d.vmFov = [base.vmFov[0], o.vm]; if (o.adsFov) d.fov = o.adsFov; d.zero = y / (base.long ? 60 : 30); }
   }
-  d.magMesh = mags[0] || base.magMesh; d.f = f; d.kick = base.kick.map(x => x * f.rec); d.push = base.push * (.35 + .65 * f.rec); d.rot = base.rot * f.rec; d.spread = base.spread * f.spr; d.reload = base.reload * f.rel; d.adsT = .20 * f.ads; d.dmg = base.dmg * f.dmg; d.loud = f.loud; return d;
+  d.magMesh = mags[0] || base.magMesh; d.f = f; d.kick = base.kick.map(x => x * f.rec); d.push = base.push * (.35 + .65 * f.rec); d.rot = base.rot * f.rec; d.spread = base.spread * f.spr; d.reload = base.reload * f.rel; d.adsT = (base.adsT || .20) * f.ads; d.dmg = base.dmg * f.dmg; d.loud = f.loud; return d;
 }
 /** 0..1 bars for the menus; longer is always better */
 export function stats(base, k, lo) { const d = resolve(base, k, lo), q = base.q, c = d.cap, f = Object.fromEntries(Object.entries(d.f).map(([n, v]) => [n, v * (q[n] || 1)])), b = (v, lo_, hi) => Math.min(1, Math.max(.04, (hi - v) / (hi - lo_))); return [['反動の小ささ', b(f.rec, .35, 1.35)], ['腰だめの精度', b(f.spr, .4, 1.3)], ['構える速さ', b(f.ads, .55, 1.75)], ['弾倉交換の速さ', b(f.rel, .7, 1.5)], ['静かさ', b(f.loud, .1, 1.45)], ['装弾数', c / (base.long ? 60 : 30), c + '発']]; }
