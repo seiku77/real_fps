@@ -8,6 +8,8 @@ export class Hud {
   set(k, v) { if (this.last[k] === v) return; this.last[k] = v; this.c[k].textContent = v; }
   show(v) { this.el.hidden = !v; }
   hit(kill, head, stop) { const h = this.c.hit; h.className = 'hit' + (kill ? ' kill' : stop ? ' stop' : head ? ' head' : ''); this.hitT = kill ? .42 : .16; h.style.opacity = 1; }
+  /** the name of the man who fell, on black; nothing: take it away */
+  fallen(name, years = '') { const e = this.fell ??= document.getElementById('h-fallen'); e.innerHTML = ''; this.el.classList.toggle('dark', !!name); if (!name) return; const a = document.createElement('b'), b = document.createElement('span'); a.textContent = name; b.textContent = years; e.append(a, b); this.g.vr?.toast(name, years, 3); }
   msg(t, sub = '', time = 3.4) { this.c.msg.innerHTML = ''; const a = document.createElement('b'), b = document.createElement('span'); a.textContent = t; b.textContent = sub; this.c.msg.append(a, b); this.c.msg.classList.add('on'); clearTimeout(this.mt); this.mt = setTimeout(() => this.c.msg.classList.remove('on'), time * 1000); this.g.vr?.toast(t, sub, time); }
   feed(t) { const d = document.createElement('div'); d.textContent = t; this.c.feed.prepend(d); while (this.c.feed.children.length > 4) this.c.feed.lastChild.remove(); setTimeout(() => d.remove(), 3600); }
   /** short news under the crosshair: a name and what it is worth */

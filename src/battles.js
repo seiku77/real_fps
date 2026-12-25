@@ -43,6 +43,11 @@ class War extends Mode {
   barrage(dt, rate, box, near = 8) {
     if ((this.shT -= dt) > 0) return; this.shT = rnd(.5, 1.5) * rate; const P = this.g.player.pos; for (let i = 0; i < 20; i++) { const close = Math.random() < .5, a = rnd(0, 6.28), r = rnd(near + 1, 26), x = close ? P.x + sin(a) * r : rnd(box[0], box[1]), z = close ? P.z + cos(a) * r : rnd(box[2], box[3]); if (z < box[2] || z > box[3] || abs(x) > 72 || hypot(x - P.x, z - P.z) < near || this.L.isHard(x, z)) continue; this.rounds.push({ p: V(x, max(0, this.L.h(x, z)), z), t: 1.1, wet: this.L.h(x, z) < -.25 }); return; }
   }
+  /** now and then a shell finds a comrade in full view: what happens in a war happens in front of him */
+  witness(dt) {
+    if (!this.real || this.calm || this.over !== undefined || this.sea !== undefined || (this.witT = (this.witT ?? rnd(12, 18)) - dt) > 0) return; const g = this.g, P = g.player, U = this.up(), c = g.camDir(t1).clone(); this.witT = 1; if (U.length < 4) return;
+    const m = U.find(m => m.job !== 'gun' && m.job !== 'ride' && !m.free && (d => d > 11 && d < 30 && t2.subVectors(m.pos, P.pos).setY(0).normalize().dot(c) > .80)(m.pos.distanceTo(P.pos)) && !this.L.blocked(P.head, m.chest(V()))); if (m) { this.witT = rnd(26, 44); this.rounds.push({ p: V(m.pos.x + rnd(-.9, .9), this.L.h(m.pos.x, m.pos.z), m.pos.z + rnd(.4, 1.2)), t: 1.0, wet: false }); }
+  }
   fall(dt) {
     const g = this.g; for (let i = this.rounds.length - 1; i >= 0; i--) { const s = this.rounds[i]; if (!s.w) { s.w = true; g.audio.play('incoming', { pos: s.p, gain: .8, ref: 12, vary: .18 }); } if ((s.t -= dt) > 0) continue; this.rounds.splice(i, 1); if (s.wet) this.splash(s.p, 1); else g.fx.explode(s.p); g.explosion(s.p, .42, { by: 'foe' }); for (const m of this.mates) { const d = m.pos.distanceTo(s.p); if (!m.dead && d < 6 && !this.L.blocked(t1.copy(s.p).setY(s.p.y + .4), m.chest(t2))) m.damage(140 * (1 - d / 6), 'blast', t2.subVectors(m.pos, s.p).setY(1).normalize().clone(), m.chest(V())); } }
   }
@@ -53,7 +58,7 @@ class War extends Mode {
   behind() { const g = this.g, P = g.player, L = this.L, s = this.me === 'us' ? 1 : -1, S = this.me === 'us' ? [...L.lee] : L.back; for (let i = 0; i < 60; i++) { const p = pick(S), d = p.distanceTo(P.pos), f = (p.z - P.pos.z) * s; if (f < 4 || d < 13 || d > 48) continue; if (g.camDir(t1).dot(t2.subVectors(p, P.pos)) < 0 || L.blocked(P.head, t2.copy(p).setY(p.y + 1.2))) return p.clone(); } return null; }
   /** something burns in the distance: black smoke that leans with the wind */
   update(dt) {
-    const g = this.g; this.T += dt; this.real?.update(dt); if (g.player.dead) return; this.rumble(dt); this.silence(dt); this.fall(dt); for (const m of this.mates) m.update(dt); const d = this.mates.filter(m => m.dead && m.deadT > 6); if (d.length > (this.few ? 4 : 8)) { const e = d.find(m => t1.subVectors(m.pos, g.player.pos).dot(g.camDir(t2)) < 0 || m.pos.distanceTo(g.player.pos) > 45); if (e) { e.remove(); this.mates.splice(this.mates.indexOf(e), 1); } } this.tidy(this.few ? 5 : 9);
+    const g = this.g; this.T += dt; this.real?.update(dt); if (g.player.dead) return; this.rumble(dt); this.silence(dt); this.witness(dt); this.fall(dt); for (const m of this.mates) m.update(dt); const d = this.mates.filter(m => m.dead && m.deadT > 6); if (d.length > (this.few ? 4 : 8)) { const e = d.find(m => t1.subVectors(m.pos, g.player.pos).dot(g.camDir(t2)) < 0 || m.pos.distanceTo(g.player.pos) > 45); if (e) { e.remove(); this.mates.splice(this.mates.indexOf(e), 1); } } this.tidy(this.few ? 5 : 9);
     if (this.over !== undefined) { if ((this.over -= dt) <= 0) g.finish(true); return; } this.stage?.run?.call(this, dt);
   }
   frame(dt) { super.frame(dt); this.real?.frame(dt); this.life?.update(dt); }
@@ -89,12 +94,15 @@ class Landing extends War {
     else if (this.drop < 1) { this.drop = min(1, this.drop + dt / .9); L.sail(1, 0, this.drop); if (this.drop >= 1) this.ashore(); }
     for (const m of this.mates) if (m.job === 'ride') m.pos.set(C.at.x + m.seat[0], L.deck ? L.deck.y : m.pos.y, L.deck ? L.deck.z + m.seat[1] : m.pos.z);
   }
-  ashore() { const g = this.g; this.sea = undefined; this.L.deck = null; g.player.safe = g.time + 2.2; this.mates.filter(m => m.job === 'ride').sort((a, b) => a.pos.z - b.pos.z).forEach((m, i) => { m.job = 'push'; m.tm = i * .22; m.free = true; setFree(m); }); g.audio.play('radio*', { gain: .8, vary: 0 }); this.calm = this.quiet; this.to(0); }
+  ashore() { const g = this.g; this.sea = undefined; this.L.deck = null; g.player.safe = g.time + 2.2; this.mates.filter(m => m.job === 'ride').sort((a, b) => a.pos.z - b.pos.z).forEach((m, i) => { m.job = 'push'; m.tm = i * .22; m.free = true; setFree(m); }); g.audio.play('radio*', { gain: .8, vary: 0 }); this.calm = this.quiet; if (this.real && !this.quiet) this.cut = this.mates.filter(m => m.free && !m.dead).sort((a, b) => a.pos.z - b.pos.z).slice(0, this.few ? 1 : 3).map((m, i) => ({ m, t: .30 + i * .34 })); this.to(0); }
+  /** the machine guns were laid on the ramp: the first men out do not get far */
+  rake(dt) { const g = this.g; for (const c of this.cut) if ((c.t -= dt) < 0 && !c.m.dead) { const p = c.m.chest(V()); for (let i = 0; i < 5; i++) g.audio.play('crackby*', { pos: p, gain: .8, ref: 4, delay: i * .06 }); const q = V(rnd(-.3, .3), .05, 1).normalize(); g.audio.play('flesh*', { pos: p, ref: 4 }); g.fx.blood(p, q); c.m.damage(400, 'torso', q, p); } if (this.cut.every(c => c.m.dead)) this.cut = null; }
   resume(n) { const s = this.stages[n], [x, z] = s.from; this.no = n; this.calm = false; if (s.open) this.L.open(true); this.stand(x, z, 0); this.g.player.safe = this.g.time + 3; if (s.cleared) { for (const q of this.nests) { q.off = true; q.men.forEach(m => { this.g.enemies.splice(this.g.enemies.indexOf(m), 1); m.remove(); }); q.men = []; } for (const e of [...this.g.enemies]) e.remove(); this.g.enemies.length = 0; } for (let i = 0; i < this.cap; i++) { const p = this.spot(x + rnd(-14, 14), z + rnd(1, 9)); this.ally('us', p, { job: 'push', lane: p.x }); } }
   line(m) { const s = this.stage; if (m.ally) return s ? typeof s.line === 'function' ? s.line.call(this) : s.line : 40; return min(this.g.player.pos.z - 3, this.L.plan.water - 14); }
   update(dt) {
     super.update(dt); const g = this.g, P = g.player; if (this.sea !== undefined) { this.noise = (this.noise ?? 0) - dt; if (this.noise < 0) { this.noise = rnd(.5, 1.6); const x = P.pos.x + rnd(-26, 26), z = P.pos.z + rnd(-30, 12); if (abs(x - P.pos.x) > 6 && !this.quiet) { this.rounds.push({ p: V(x, 0, z), t: 1.1, wet: true }); } if (this.sea > .45 && !this.quiet) for (let i = 0; i < 4; i++) { const q = V(P.pos.x + rnd(-1.5, 1.5), 1.7, P.pos.z - 5.4); g.fx.sparks(q, V(0, .4, 1), 3); g.audio.play('metal*', { pos: q, gain: .9, ref: 3, delay: i * .07 }); } } return; }
     if ((this.lag = (this.lag ?? 6) - dt) < 0) { this.lag = 1; for (const m of this.up()) if (m.pos.z > this.L.plan.water - 1 && m.pos.distanceTo(P.pos) > 9 && g.camDir(t1).dot(t2.subVectors(m.pos, P.pos)) < 0) { m.pos.copy(this.spot(m.pos.x, this.L.plan.water - 5)); m.free = false; m.path = []; } } // nobody stays in the boat for good
+    if (this.cut) this.rake(dt);
     if (this.over === undefined && this.stage?.boats) this.relief(dt, this.cap);
   }
   /** the last stand of the defenders: they come back from inland */
