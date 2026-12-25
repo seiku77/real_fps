@@ -15,8 +15,8 @@ export class SoldierFactory {
   constructor(glb, meta, tex, gunGeo, gunMat) { this.glb = glb; this.meta = meta; this.tex = tex; this.gunGeo = gunGeo; this.gunMat = gunMat; const e = m => { const R = m.R; return { o: V(...m.o), q: Q().setFromRotationMatrix(new THREE.Matrix4().set(R[0][0], R[0][1], R[0][2], 0, R[1][0], R[1][1], R[1][2], 0, R[2][0], R[2][1], R[2][2], 0, 0, 0, 0, 1)).invert() }; }; this.hand = { R: e(meta.handR), L: e(meta.handL) }; }
   make(tint) { return new Soldier(this, tint); }
 }
-const DEF = { cloth: (t) => ({ map: t.clothC, normalMap: t.clothN, roughness: .92 }), gear: (t) => ({ map: t.fab.map, normalMap: t.fab.normalMap, roughness: .92 }), hard: () => ({ roughness: .55 }), boot: (t) => ({ map: t.bootC, roughness: .62 }), lens: () => ({ roughness: .06, metalness: .4 }) };
-export function soldierMat(n, tex, amb, tint, skin) { const m = new THREE.MeshStandardMaterial(DEF[n](tex)); if (n === 'cloth' && tint) m.color.copy(tint); if (n === 'gear') m.color.setRGB(1.5, 1.5, 1.5); if (!skin) m.normalScale.setScalar(.6); return patchDyn(m, { amb, ao: true, view: !skin }); }
+const DEF = { cloth: (t) => ({ map: t.clothC, normalMap: t.clothN, roughness: .92 }), gear: (t) => ({ map: t.fab.map, normalMap: t.fab.normalMap, roughness: .92 }), hard: () => ({ roughness: .55 }), boot: (t) => ({ map: t.bootC, roughness: .62 }), glove: (t) => ({ map: t.glove.map, normalMap: t.glove.normalMap, roughnessMap: t.glove.roughnessMap, roughness: 1 }), sleeve: (t) => ({ map: t.slC, normalMap: t.slN, roughness: .93 }), lens: () => ({ roughness: .06, metalness: .4 }) };
+export function soldierMat(n, tex, amb, tint, skin) { const m = new THREE.MeshStandardMaterial(DEF[n](tex)); if (n === 'cloth' && tint) m.color.copy(tint); if (n === 'gear') m.color.setRGB(1.5, 1.5, 1.5); if (n === 'glove') m.color.setRGB(2.5, 2.35, 2.05); if (!skin) m.normalScale.setScalar(n === 'glove' ? .8 : n === 'sleeve' ? .9 : .6); return patchDyn(m, { amb, ao: true, view: !skin }); }
 
 export class Soldier {
   constructor(F, tint) {

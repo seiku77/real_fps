@@ -1,12 +1,12 @@
 """Builds the PBR texture sets in assets/tex from CC0 photo sources + procedural detail.
-usage: textures.py <aframe-enviropacks/asset dir> <out dir>
+usage: textures.py <aframe-enviropacks/asset dir> <fitout.py out dir> <out dir> [material ...]
 Per material: *_c.jpg albedo, *_n.jpg normal (GL), *_o.jpg packed (R=AO G=roughness B=tint mask)"""
 import sys, os
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter as G, distance_transform_edt as edt
 from concurrent.futures import ProcessPoolExecutor
-SRC, OUT = sys.argv[1], sys.argv[2]
+SRC, FO, OUT = sys.argv[1:4]; ONLY = sys.argv[4:]
 os.makedirs(OUT, exist_ok=True)
 def rd(p, n, gray=False):
     im = Image.open(f'{SRC}/{p}').convert('L' if gray else 'RGB').resize((n, n), Image.LANCZOS)
@@ -48,57 +48,74 @@ def dirt():
     m = st(fbm(n, 1.7, 3), -.2, 1.4); c = mix(c, c * C(.62, .6, .6), m)
     save('dirt', c, dn(f('nor'), n), np.ones((n, n)), rd(f('rough'), n, True) * .25 + .72 - m * .12)
 def rockset(): return 'rock_05_2k_jpg/rock_05_%s_2k.jpg'
+def up(name, n, rep, sharp=.6):
+    """a 512 px photo tile repeated rep x rep and enlarged to n px, re-sharpened"""
+    im = Image.open(f'{FO}/{name}.png').convert('RGB'); m = n // rep; a = np.asarray(im, np.float32) / 255; a = np.pad(a, ((8, 8), (8, 8), (0, 0)), 'wrap')
+    k = m / 512; a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((round(528 * k),) * 2, Image.BICUBIC), np.float32)[round(8 * k):round(8 * k) + m, round(8 * k):round(8 * k) + m] / 255
+    a = np.clip(a + (a - blur(a, 1.6)) * sharp, 0, 1); return np.tile(a, (rep, rep, 1))
+def nup(name, n, rep, k=1): v = (up(name, n, rep, .3) * 2 - 1) * C(k, k, 1); return v / np.linalg.norm(v, axis=-1, keepdims=True)
+def lin(c): return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+def paths(n, seed, count, L, step=9, w=(1, 3), turn=.5, branch=.012, ss=1):
+    """branching cracks drawn as jittered random walks on a torus"""
+    from PIL import ImageDraw
+    r = np.random.default_rng(seed); im = Image.new('L', (n, n)); d = ImageDraw.Draw(im); st_ = [(r.uniform(0, n, 2), r.uniform(0, 6.28), L * r.uniform(.4, 1), r.uniform(*w)) for _ in range(count)]
+    while st_:
+        p, a, l, wd = st_.pop(); base = a; k = 0; tot = l
+        while l > 0:
+            a = base + (a - base) * .55 + r.normal() * turn; q = p + np.array([np.cos(a), np.sin(a)]) * step * r.uniform(.5, 1.5); base += r.normal() * .05; ww = max(1, round(wd * (.35 + .65 * l / tot)))
+            for ox in (-n, 0, n):
+                for oy in (-n, 0, n):
+                    if -50 < p[0] + ox < n + 50 and -50 < p[1] + oy < n + 50: d.line((p[0] + ox, p[1] + oy, q[0] + ox, q[1] + oy), fill=255, width=ww)
+            p = q % n; l -= step
+            if r.random() < branch and wd > .8: st_.append((p.copy(), base + r.choice((-1, 1)) * r.uniform(.6, 1.5), l * r.uniform(.3, .8), wd * .7))
+    return np.asarray(im, np.float32) / 255
+def pebbles(n, seed, count, rad):
+    """height field of scattered stones: (height, id)"""
+    r = np.random.default_rng(seed); H = np.zeros((n, n), np.float32); I = np.zeros((n, n), np.float32)
+    for x, y, s in zip(r.uniform(0, n, count), r.uniform(0, n, count), rad[0] + (rad[1] - rad[0]) * r.random(count) ** 3):
+        R = int(s * 1.5) + 2; g = np.arange(-R, R + 1); X, Y = np.meshgrid(g - x % 1, g - y % 1); a = r.uniform(0, 3.14); e = r.uniform(.55, 1); u = X * np.cos(a) + Y * np.sin(a); v = (Y * np.cos(a) - X * np.sin(a)) / e
+        th = np.arctan2(v, u); q = np.hypot(u, v) / (s * (1 + .10 * np.cos(3 * th + r.uniform(0, 6)) + .06 * np.cos(5 * th + r.uniform(0, 6)))); h = np.sqrt(np.clip(1 - q ** 2.6, 0, 1)) * s
+        ix = (g + int(x)) % n; iy = (g + int(y)) % n; w = np.ix_(iy, ix); m = h > H[w]; H[w] = np.where(m, h, H[w]); I[w] = np.where(m, r.random(), I[w])
+    return H, I
 def asphalt():
-    n = 2048; R = rockset(); g = L(flat(rd(R % 'diff', n), 90)); h = rd(R % 'disp', n, True)
-    ag = fbm(n, .35, 5, 90); ag = st(ag, .4, 2.2)
-    cr = np.abs(fbm(n, 1.75, 8)); cr = 1 - st(cr, .006, .035); cr *= st(fbm(n, 1.7, 9), -.1, .5)
-    v = .235 * (.55 + .45 * np.clip(g, .3, 2)) + ag * .09 + fbm(n, 1.8, 11) * .018
-    v = v * (1 - .7 * cr)
-    c = v[..., None] * C(1.02, 1, .96); dust = st(fbm(n, 1.5, 12), .3, 2) * .5
-    c = mix(c, C(.40, .355, .295) * (.8 + .4 * norm(g))[..., None], dust * (1 - cr))
-    H = blur(ag, 1) * .5 + g * .3 - cr * 1.2
-    save('asphalt', c, n2(h2n(H, 1.3), h2n(h, 3)), ao(norm(H), 5, 2), .86 - ag * .1 + dust * .08)
+    """3 m tile: exposed aggregate in worn binder, cracks, dust in the hollows"""
+    n = 2048; R = rockset(); g = L(flat(rd(R % 'diff', n), 60)); G2 = rd('aerial_grass_rock_2k_jpg/aerial_grass_rock_diff_2k.jpg', n); g2 = L(flat(G2, 40))
+    ph, pid = pebbles(n, 5, 90000, (1.3, 5.5)); worn = st(fbm(n, 1.7, 6), -1.2, 1.6); stone = st(ph, .6, 2.4) * (.25 + .6 * worn)
+    cr = paths(n, 8, 7, 1300, 10, (2, 4.5), .5, .022); cr = np.maximum(cr, paths(n, 18, 12, 240, 7, (1, 2), .7, .015)); wide = blur(cr, 5); cr = np.clip(blur(cr, .8) * 1.3, 0, 1)
+    v = .118 * (.75 + .25 * np.clip(g, .4, 1.8)) * (1 + .07 * fbm(n, 1.5, 11)); c = v[..., None] * C(1.02, .985, .93)
+    sc = (.13 + .20 * pid ** 1.5)[..., None] * mix(np.broadcast_to(C(1.03, 1, .95), (n, n, 3)), C(.98, .94, .86), st(pid, .4, .9)); c = mix(c, sc, stone * .8)
+    dust = np.clip(st(fbm(n, 1.5, 12), -.2, 2.4) * .55 * (1.15 - stone * .5) + wide * 1.0, 0, .9); c = mix(c, C(.255, .225, .185) * (.75 + .25 * np.clip(g2, .4, 1.8))[..., None], dust); c = mix(c, C(.03, .028, .025), cr * .9)
+    H = np.minimum(ph, 3) * .16 * (.5 + .5 * worn) + g * .35 - cr * 3 - wide * .8 + fbm(n, .8, 13, 30) * .06; H = H * (1 - dust * .4)
+    s = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.clip(x, 1e-6, None) ** (1 / 2.4) - .055)
+    save('asphalt', s(np.clip(c, 0, 1)), h2n(H, 1.9), ao(norm(H), 4, 2), .88 - stone * .12 + dust * .08, q=84)
 def concrete(name, seed, floor):
-    n = 2048; s = 'sandstone_cracks_2k_jpg/sandstone_cracks_%s_2k.jpg'; R = rockset()
-    a = L(flat(rd(s % 'diff', n), 120)); b = L(flat(rd(R % 'diff', n), 60))
-    big = fbm(n, 1.9, seed); st1 = fbm(n, 1.6, seed + 1, 2, (6, .5)) if not floor else fbm(n, 1.6, seed + 1)
-    pits = st(fbm(n, .7, seed + 2, 50), 2.3, 3.0)
-    v = .47 * (a * .55 + .45) * (.82 + .18 * b) * (1 + .07 * big) * (1 + .055 * st1)
-    c = v[..., None] * C(1.0, .975, .93)
-    stain = st(fbm(n, 1.9, seed + 3), .5, 2.2) * (.5 + .5 * st(st1, -.5, 1.5)); c = mix(c, c * C(.62, .56, .48), stain * .8)
-    H = -pits * 1.0 + b * .12 + a * .25; seams = np.zeros((n, n), np.float32)
-    if not floor:  # formwork panels + tie holes
-        y, x = np.mgrid[0:n, 0:n] / n
-        for q, k in ((x, 2), (y, 4)):
-            e = np.abs((q * k) % 1 - .5); seams = np.maximum(seams, st(e, .4955, .499))
-        px, py = (x * 2) % 1, (y * 4) % 1
-        for cx in (.15, .85):
-            r = np.hypot((px - cx) * 2, (py - .5)); hole = 1 - st(r, .018, .024); H -= hole * 2; c = mix(c, c * .35, hole)
-        pt = np.random.default_rng(seed).uniform(.93, 1.07, (4, 2))[(y * 4).astype(int), (x * 2).astype(int)]; c = c * pt[..., None]
+    n = 2048; s = 'sandstone_cracks_2k_jpg/sandstone_cracks_%s_2k.jpg'; R = rockset(); y, x = np.mgrid[0:n, 0:n] / n
+    a = L(flat(rd(s % 'diff', n), 120)); b = L(flat(rd(R % 'diff', n), 60)); P = up('wall.plaster-white_diff', n, 2, .8); P2 = np.roll(up('wall.plaster-white_diff', n, 1, .5), (311, 700), (0, 1)); pl = P / P.mean((0, 1)); pl2 = P2 / P2.mean((0, 1))
+    big = fbm(n, 1.9, seed); st1 = fbm(n, 1.5, seed + 1, 2, (7, .45)) if not floor else fbm(n, 1.6, seed + 1); pits = st(fbm(n, .7, seed + 2, 50), 2.2, 3.0) * st(fbm(n, 1.5, seed + 9), -.4, 1.2)
+    c = C(.565, .55, .52) * pl ** .9 * pl2 ** 1.1 * (.86 + .14 * a)[..., None] * (.92 + .08 * b)[..., None] * (1 + .045 * big)[..., None]
+    seams = np.zeros((n, n), np.float32); H = -pits * 1.4 + b * .10 + a * .10 + fbm(n, .75, seed + 12, 24) * .05
+    if not floor:  # board-marked, formwork panels, tie holes, rain streaks
+        brd = np.asarray(up('wall.concrete_diff', n, 1, .4)); brd = L(brd / brd.mean((0, 1))); c = c * (.45 + .55 * np.clip(brd, .6, 1.3))[..., None]
+        for q, k in ((x, 2), (y, 4)): e = np.abs((q * k + fbm(n, 1.6, seed + 20) * .0008) % 1 - .5); seams = np.maximum(seams, st(e, .4962, .4990))
+        px, py = (x * 2) % 1, (y * 4) % 1; hole = np.zeros((n, n), np.float32)
+        for cx in (.15, .85): hole = np.maximum(hole, 1 - st(np.hypot((px - cx) * 2, py - .5), .017, .022))
+        H -= hole * 3; drip = np.zeros((n, n), np.float32); src = np.maximum(hole, seams * (y * 4 % 1 > .9) * st(fbm(n, 1.4, seed + 15, 1, (6, .3)), .6, 1.8))
+        for k in range(180): src = np.roll(src, 2, 0) * .988; drip = np.maximum(drip, src)
+        c = mix(c, c * C(.58, .52, .45), np.clip(blur(drip, 2.2) * .55, 0, 1)); c = mix(c, c * .3, hole); pt = np.random.default_rng(seed).uniform(.92, 1.08, (4, 2))[(y * 4).astype(int), (x * 2).astype(int)]; c = c * pt[..., None]
+        streak = st(st1, .5, 2.4); c = mix(c, c * C(.66, .61, .54), streak * .55)
     else:
-        cr = 1 - st(np.abs(fbm(n, 1.8, seed + 6)), .004, .02); cr *= st(fbm(n, 1.8, seed + 7), .2, .8); seams = cr
-    c = mix(c, c * .45, np.maximum(seams, pits * .7)); H = H - seams * 1.1
-    save(name, c, n2(dn(s % 'nor', n) * C(.7, .7, 1), h2n(H, 2.2)), ao(norm(H), 4, 2), .8 + .1 * norm(big) - (.22 * stain if floor else 0))
+        cr = paths(n, seed + 6, 5, 1500, 11, (1.5, 3.5), .5, .02); cr = np.maximum(cr, paths(n, seed + 7, 14, 220, 8, (1, 1.6), .7, .02)); wide = blur(cr, 6); seams = np.clip(blur(cr, .7) * 1.3, 0, 1); c = mix(c, c * C(.62, .57, .5), np.clip(wide * 1.6, 0, 1))
+        oil = st(fbm(n, 1.9, seed + 3), .7, 2.0); c = mix(c, c * C(.50, .46, .41), oil * .7)
+    c = mix(c, c * .38, np.clip(np.maximum(seams, pits * .75), 0, 1)); H = H - seams * 1.6
+    save(name, c, n2(dn(s % 'nor', n) * C(.22, .22, 1), nup('wall.plaster-white_nor', n, 2, .9), h2n(H, 2.0)), ao(norm(H), 4, 1.4), np.clip(.80 + .08 * norm(big) - (.30 * oil if floor else 0), .3, 1), q=84)
 def brick():
-    n = 2048; rows, cols = 24, 8; R = rockset(); g = L(flat(rd(R % 'diff', n), 40))
-    r = np.random.default_rng(4); y, x = np.mgrid[0:n, 0:n].astype(np.float32)
-    wx = blur(r.standard_normal((n, n)).astype(np.float32), 14); wx /= wx.std(); wy = blur(r.standard_normal((n, n)).astype(np.float32), 14); wy /= wy.std()
-    X = x + wx * 1.0; Y = y + wy * 1.0; rh = n / rows; cw = n / cols
-    ry = np.floor(Y / rh); fy = Y / rh - ry; Xo = X / cw + (ry % 2) * .5; cx = np.floor(Xo); fx = Xo - cx
-    ry = ry.astype(int) % rows; cx = cx.astype(int) % cols
-    dy = np.minimum(fy, 1 - fy) * rh; dx = np.minimum(fx, 1 - fx) * cw
-    m = 7.0; q = 5.0; e = np.where((dx < m + q) & (dy < m + q), q - np.hypot(np.minimum(dx - m - q, 0), np.minimum(dy - m - q, 0)), np.minimum(dx, dy) - m)
-    e = e + fbm(n, 1.1, 21, 8) * .9
-    b = st(e, -1.5, 3.5); id1 = r.uniform(0, 1, (rows, cols))[ry, cx]; id2 = r.uniform(0, 1, (rows, cols))[cx * 0 + ry, cx]
-    id3 = r.uniform(0, 1, (rows, cols))[ry, (cx + 3) % cols]
-    col = mix(np.broadcast_to(C(.40, .165, .105), (n, n, 3)), C(.52, .27, .17), id1); col = mix(col, C(.27, .12, .09), st(id3, .72, 1) * .8)
-    col = col * (.72 + .28 * np.clip(g, .3, 1.9))[..., None] * (1 + .06 * fbm(n, 1.3, 22))[..., None]
-    mort = (C(.44, .41, .37) * (.75 + .25 * g[..., None])) * (1 + .05 * fbm(n, 1.2, 23))[..., None]
-    c = mix(mort, col, b)
-    eff = st(fbm(n, 1.7, 25), .5, 2.3) * .5; c = mix(c, C(.60, .57, .53) * (.7 + .3 * g[..., None]), eff)
-    soot = st(fbm(n, 1.4, 26), .4, 2.4) * .4; col = None; gl = L(c)[..., None]; c = gl + (c - gl) * .74; c = c * (1 - soot * .6)[..., None]
-    H = b * (1 + .18 * (id1 - .5)) + (g - 1) * .10 * b + fbm(n, .9, 27, 20) * .03
-    save('brick', c, h2n(H, 6), ao(blur(H, 1), 9, 1.6), .93 - .1 * b * id1)
+    """2 m tile from a 1 m photo tile; every brick gets its own shade so the repeat is not visible"""
+    from scipy.ndimage import label
+    n = 2048; c = up('wall.brick-red_diff', n, 2, .9); arm = up('wall.brick-red_arm', n, 2, .3); N = nup('wall.brick-red_nor', n, 2, 1.25); R = rockset(); g = L(flat(rd(R % 'diff', n), 30)); r = np.random.default_rng(4)
+    sat = c[..., 0] - c[..., 2]; face = st(blur(arm[..., 0], 2.0) + (blur(sat, 2) - .2) * .5, .72, .86); lab, k = label(blur(face, 1.5) > .62); f = r.random((k + 1, 3)); f[0] = .5; q = blur(f[lab].astype(np.float32), 1.2)
+    gl = L(c)[..., None]; c = gl + (c - gl) * .74; c = c * (1 + (.44 * (q[..., :1] - .5)) * face[..., None]); c = mix(c, c * C(.62, .58, .62), st(q[..., 1], .80, .9) * face); c = mix(c, c * C(1.10, 1.02, .90), st(q[..., 2], .7, .95) * face)
+    c = c * (.84 + .16 * np.clip(g, .3, 1.9))[..., None] * C(.80, .75, .76); eff = st(fbm(n, 1.7, 25), .7, 2.4) * .42 * (.5 + .5 * g); c = mix(c, C(.60, .575, .54), np.clip(eff, 0, 1)); soot = st(fbm(n, 1.5, 26), .3, 2.6) * .22; c = c * (1 - soot * .55)[..., None]
+    H = blur(arm[..., 0], 1) + g * .10 + fbm(n, .8, 27, 30) * .03; save('brick', c, n2(N, h2n(H, 1.2)), np.clip(arm[..., 0] * .75 + .28, .2, 1), np.clip(arm[..., 1] * .4 + .56, 0, 1), q=84)
 def metal(name, seed, rust, corr=0):
     n = 1024 if not corr else 1024; R = rockset(); g = L(flat(rd(R % 'diff', n), 40)); g2 = L(flat(rd(R % 'diff', 2048)[:n, :n], 30))
     a = fbm(n, 1.45, seed) * .75 + (g - 1) * 1.6 + fbm(n, 1.5, seed + 1, 2, (.5, 4)) * .45
@@ -115,11 +132,22 @@ def metal(name, seed, rust, corr=0):
         c = c * (.86 + .14 * np.cos(x))[..., None]
     save(name, c, N, A, .42 + .1 * norm(g) + .42 * m + .1 * streak, 1 - np.clip(m + streak * .6, 0, 1))
 def planks():
-    n = 1024; d = 'WoodFloor041_2K-JPG/WoodFloor041_2K_'
-    c = rd(d + 'Color.jpg', 2048)[:n, :n]
-    c = np.asarray(Image.open(f'{SRC}/{d}Color.jpg').convert('RGB').resize((n, n), Image.LANCZOS), np.float32) / 255
-    g = L(c)[..., None]; c = (g + (c - g) * .65) * C(1.25, 1.2, 1.12)
-    save('wood', c, dn(d + 'Normal.jpg', n), rd(d + 'AmbientOcclusion.jpg', n, True), np.clip(rd(d + 'Roughness.jpg', n, True) * .5 + .45, 0, 1))
+    n = 2048; d = 'brown_planks_04_2k_jpg/brown_planks_04_%s_2k.jpg'; c = rd(d % 'diff', n); g = L(c)[..., None]; y = np.mgrid[0:n, 0:n][0] / n; big = fbm(n, 1.8, 31)
+    c = (g + (c - g) * .80) * C(1.02, .95, .86); c = c * (1 + .10 * big)[..., None]; c = mix(c, c * C(.60, .54, .48), st(fbm(n, 1.6, 32, 1, (.35, 3)), .4, 2.2) * .7)
+    save('wood', c, dn(d % 'nor', n), rd(d % 'ao', n, True), np.clip(rd(d % 'rough', n, True) * .5 + .45, 0, 1))
+def sleeve():
+    """34 cm tile of camouflage ripstop for the first-person jacket"""
+    n = 1024; y, x = np.mgrid[0:n, 0:n]; r = np.random.default_rng(2); lin_ = up('fabric.linen_diff', n, 2, 1); wv = L(lin_ / lin_.mean((0, 1))); s = lambda q: np.where(q <= .0031308, q * 12.92, 1.055 * np.clip(q, 1e-6, None) ** (1 / 2.4) - .055)
+    f = lambda sd, lo=2: fbm(n, 1.75, sd, lo, (1, 1.7)) + .10 * fbm(n, 1.0, sd + 50, 20)
+    c = np.broadcast_to(C(.150, .128, .082), (n, n, 3)).copy(); e = .05
+    for sd, col, th in ((1, C(.205, .175, .118), .35), (2, C(.082, .088, .050), .30), (3, C(.105, .112, .066), .75), (4, C(.058, .040, .026), 1.15), (5, C(.27, .235, .165), 1.5)): c = mix(c, col, st(f(sd), th, th + e))
+    c = c * (1 + .16 * fbm(n, 1.4, 9) * .5)[..., None]; g = np.maximum(((x % 21) < 2).astype(np.float32), ((y % 21) < 2).astype(np.float32)); thr = (.5 + .5 * np.sin((x + y) * np.pi / 2)) * .5 + r.random((n, n)) * .5
+    c = c * (.80 + .20 * thr + .10 * g)[..., None] * (.6 + .4 * np.clip(wv, .6, 1.4))[..., None]; fade = st(fbm(n, 1.6, 12), .6, 2.4) * .35; c = mix(c, C(.21, .185, .145), fade)
+    H = g * .55 + blur(thr, .6) * .5 + fbm(n, 1.2, 14, 6) * .10; nr = n2(nup('fabric.linen_nor', n, 2, .8), h2n(H, .55)); Image.fromarray((np.clip(s(c), 0, 1) * 255).astype(np.uint8)).save(f'{OUT}/sleeve_c.jpg', quality=86); Image.fromarray((np.clip(nr * .5 + .5, 0, 1) * 255).astype(np.uint8)).save(f'{OUT}/sleeve_n.jpg', quality=82, subsampling=0)
+def glove():
+    """leather grain: neutral albedo (tinted per vertex), normal, roughness"""
+    n = 512; a = up('fabric.leather_diff', n, 1, .4); g = L(a / a.mean((0, 1))); wear = fbm(n, 1.6, 3); c = np.clip(.60 * (.35 + .65 * g) * (1 + .07 * wear), 0, 1); arm = up('fabric.leather_arm', n, 1, .2)
+    save('glove', np.repeat(c[..., None], 3, 2), nup('fabric.leather_nor', n, 1, 1.5), np.clip(arm[..., 0], 0, 1), np.clip(.40 + .45 * norm(arm[..., 1]) + .05 * wear, .3, .95), q=86)
 def fabric():
     n = 1024; d = [x for x in os.listdir(SRC) if x.startswith('Fabric026')][0]; fs = os.listdir(f'{SRC}/{d}'); f = lambda k: f'{d}/' + [x for x in fs if k in x][0]
     g = L(flat(rd(f('Color'), n), 60)); c = (.62 * (.45 + .55 * g))[..., None] * C(1, .97, .92) * (1 + .05 * fbm(n, 1.7, 77))[..., None]
@@ -158,7 +186,8 @@ def decals():
     # tileable macro noise: 4 independent fbm channels
     q = np.stack([np.clip(fbm(512, b, 300 + i) * .18 + .5, 0, 1) for i, b in enumerate((1.9, 1.5, 1.2, 1.7))][:3], -1)
     Image.fromarray((q * 255).astype(np.uint8)).save(f'{OUT}/noise.png')
-JOBS = [(dirt,), (asphalt,), (concrete, 'conc', 40, False), (concrete, 'floor', 60, True), (brick,), (metal, 'paint', 100, .95), (metal, 'rust', 120, -.6), (metal, 'corr', 140, .75, 8), (planks,), (fabric,), (decals,)]
+JOBS = [(dirt,), (asphalt,), (concrete, 'conc', 40, False), (concrete, 'floor', 60, True), (brick,), (metal, 'paint', 100, .95), (metal, 'rust', 120, -.6), (metal, 'corr', 140, .75, 8), (planks,), (fabric,), (sleeve,), (glove,), (decals,)]
+JOBS = [j for j in JOBS if not ONLY or j[0].__name__ in ONLY or (len(j) > 1 and j[1] in ONLY)]
 def run(j): j[0](*j[1:]); return j[0].__name__
 if __name__ == '__main__':
     with ProcessPoolExecutor(4) as ex:

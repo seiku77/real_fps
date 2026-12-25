@@ -9,7 +9,7 @@ ENV, OUT = sys.argv[1:3]
 opt = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
 LM, SPP = opt('--lm', 4096), opt('--spp', 64)
 SUN = V(.6723, -.4870, .5577); SUN_E = V(3.57, 3.13, 2.23)
-B = Builder(dict(dirt=.5, conc=.25, floor=.25, brick=.41, paint=.5, rust=.5, corr=.5, wood=.55, fabric=2.2, asphalt=.33), 7)
+B = Builder(dict(dirt=.5, conc=.25, floor=.25, brick=.5, paint=.5, rust=.5, corr=.5, wood=.55, fabric=2.2, asphalt=.33), 7)
 r = np.random.default_rng(11)
 RED, BLUE, GREEN, BEIGE, GREY, ORANGE = (.42, .085, .055), (.06, .16, .30), (.10, .20, .12), (.55, .48, .36), (.34, .36, .37), (.62, .22, .05)
 STEEL, DARK, YEL = (.22, .24, .25), (.09, .095, .10), (.62, .42, .05)
@@ -232,7 +232,7 @@ for x in (-28, -24, -20, -16): B.box((.25, 1.4, .4), (x, 2.4, 0), 'conc', lm=.5)
 for j, k in ((0, 4), (1, 3), (2, 2)):  # concrete pipes
     for i in range(k): B.tube((8.6, -15.2 - (i + j / 2) * 1.12 + 1, .55 + j * .96), (11.1, -15.2 - (i + j / 2) * 1.12 + 1, .55 + j * .96), .55, 'conc', (.95, .95, .95), n=28, lm=.8, col=True, inner=.44)
 for sy in (-1, 1): B.box((1.0, .2, .22), (9.85, -14.2 + (.62 if sy > 0 else -4.0), 0), 'wood', bevel=.01, lm=.4)
-def tyre(x, y, z, R=None, rad=.5, w=.28): B.cyl(0, 0, (x, y, z), 'fabric', (.055, .055, .057), R=R, n=28, prof=[(rad * .58, 0), (rad * .9, 0), (rad, .05), (rad, w - .05), (rad * .9, w), (rad * .58, w), (rad * .56, w * .5), (rad * .58, 0)], caps=(False, False), lm=.6, col=True, uvs=1.5)
+def tyre(x, y, z, R=None, rad=.5, w=.28): B.cyl(0, 0, (x, y, z), 'fabric', (.10, .10, .102), R=R, n=28, prof=[(rad * .58, 0), (rad * .9, 0), (rad, .05), (rad, w - .05), (rad * .9, w), (rad * .58, w), (rad * .56, w * .5), (rad * .58, 0)], caps=(False, False), lm=.6, col=True, uvs=1.5)
 # flatbed trailer
 tx, ty = 17.5, -20.5; Rt = rot(np.radians(82)); T = lambda *p: tuple(V(tx, ty, 0) + Rt @ V(*p))
 B.box((9, 2.4, .1), T(0, 0, 1.15), 'wood', (.8, .7, .6), R=Rt); [B.box((9, .16, .3), T(0, s * .5, .85), 'rust', DARK, R=Rt) for s in (-1, 1)]; [B.box((9.05, .06, .18), T(0, s * 1.2, 1.09), 'paint', RED, R=Rt, lm=.5, col=False) for s in (-1, 1)]

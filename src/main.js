@@ -27,8 +27,8 @@ export class Game {
   async load() {
     const g = this.gfx, bar = $('#bar i'), A = new Assets(g.renderer, k => { bar.style.transform = `scaleX(${k})`; }); this.level = new Level();
     const T = (n, o) => A.tex('tex/' + n, o), c = { srgb: true };
-    const [, , sg, sj, wg, hg, clothC, clothN, bootC, fab, gc, gn, go, smoke, decC, decN] = await Promise.all([this.level.load(A, g), this.audio.load(A), A.glb('soldier.glb'), A.json('soldier.json'), A.glb('weapons.glb'), A.glb('hands.glb'), T('cloth_c.jpg', c), T('cloth_n.jpg'), T('boot_c.jpg', c), A.set('fabric'), T('gun_c.jpg', c), T('gun_n.jpg'), T('gun_o.jpg'), T('smoke.png', { rep: false }), T('decal_c.png', { srgb: true, rep: false }), T('decal_n.jpg', { rep: false })]);
-    g.bakeSunDepth(this.level.geos, this.mobile ? 2048 : 4096); const geo = {}; wg.scene.traverse(o => o.isMesh && (geo[o.name] = o.geometry)); const tex = { clothC, clothN, bootC, fab };
+    const [, , sg, sj, wg, hg, clothC, clothN, bootC, fab, gc, gn, go, smoke, decC, decN, glove, slC, slN] = await Promise.all([this.level.load(A, g), this.audio.load(A), A.glb('soldier.glb'), A.json('soldier.json'), A.glb('weapons.glb'), A.glb('hands.glb'), T('cloth_c.jpg', c), T('cloth_n.jpg'), T('boot_c.jpg', c), A.set('fabric'), T('gun_c.jpg', c), T('gun_n.jpg'), T('gun_o.jpg'), T('smoke.png', { rep: false }), T('decal_c.png', { srgb: true, rep: false }), T('decal_n.jpg', { rep: false }), A.set('glove'), T('sleeve_c.jpg', c), T('sleeve_n.jpg')]);
+    g.bakeSunDepth(this.level.geos, this.mobile ? 2048 : 4096); const geo = {}; wg.scene.traverse(o => o.isMesh && (geo[o.name] = o.geometry)); const tex = { clothC, clothN, bootC, fab, glove, slC, slN };
     const gunMat = (amb, view = false) => patchDyn(new THREE.MeshStandardMaterial({ map: gc, normalMap: gn, roughnessMap: go, metalnessMap: go, metalness: 1, roughness: 1 }), { amb, view });
     this.factory = new SoldierFactory(sg, sj, tex, geo.rifle_lod, gunMat); this.fx = new FX(g, this.level, this.audio, { smoke, decC, decN }, geo, gunMat); this.ball = new Ballistics(this.level, this.fx, this.audio);
     this.arms = new Arms(g, this.level, this.fx, this.audio, this.ball, geo, hg, tex, gunMat); this.arms.zero = 0; this.nades = new Grenades(g, this.level, this.fx, this.audio, geo.grenade, gunMat);
@@ -105,7 +105,7 @@ export class Game {
   adapt(dt, now) {
     const L = this.level, cam = this.gfx.camera, a = this._a ??= Array.from({ length: 6 }, () => V()), h = t3.setFromMatrixPosition(cam.matrixWorld); let sum = 0, w = 0; const q = cam.quaternion, wq = cam.getWorldQuaternion(this._q ??= new THREE.Quaternion());
     for (const [x, y, k] of [[0, 0, 2], [.45, .05, 1], [-.45, .05, 1], [0, -.3, 1], [0, .3, 1]]) { const d = t1.set(x, y, -1).normalize().applyQuaternion(wq), r = L.ray(h, d, 60); let l = 1.25; if (r) { const p = t2.copy(r.point).addScaledVector(r.normal, .15); L.sampleAmb(p, a); l = a.reduce((s, c) => s + c.x * .25 + c.y * .65 + c.z * .1, 0) / 6; const nl = r.normal.dot(G.uSunDir.value); if (nl > 0 && !L.blocked(p, d.copy(p).addScaledVector(G.uSunDir.value, 70))) l += nl * 1.5; } sum += Math.log(l + .02) * k; w += k; }
-    this.lum = Math.exp(sum / w); const target = clamp(1.75 * Math.pow(1.0 / this.lum, .80), 1.15, 9.5); this.ev = now ? target : this.ev + (target - this.ev) * (1 - Math.exp(-dt * (target < this.ev ? 2.6 : 1.3))); this.gfx.exposure = this.ev;
+    this.lum = Math.exp(sum / w); const target = clamp(1.75 * Math.pow(1.0 / this.lum, .80), 1.15, 9.5) * (1 + .5 * (this.indoor || 0)); this.gfx.lift = .22 + .95 * (this.indoor || 0); this.ev = now ? target : this.ev + (target - this.ev) * (1 - Math.exp(-dt * (target < this.ev ? 2.6 : 1.3))); this.gfx.exposure = this.ev;
     let roof = 0; for (const [x, z] of [[0, 0], [2, 1], [-1.5, 2], [1, -2]]) if (L.ray(h, t1.set(x, 6, z).normalize(), 14)) roof++; this.indoor += (roof / 4 - this.indoor) * .35; this.audio.setIndoor(this.indoor);
   }
   perfTick(dt) { const p = this.perf; if (!this.auto || document.hidden || this.vr.on) return; if ((p.cool -= dt) > 0) return; p.t += dt; if (++p.n < 90) return; const ms = p.t / p.n * 1000; p.t = p.n = 0; const g = this.gfx; if (ms > 25) { if (g.scale > .7) { g.scale = Math.max(.65, g.scale - (ms > 40 ? .3 : .15)); g.resize(); } else if (g.quality > 0) { g.scale = .85; g.setQuality(g.quality - 1); } p.cool = 1; } }
@@ -116,7 +116,7 @@ export class Game {
     else if (this.state === 'menu') { if (!this.vr.on) this.menuCam(this.clock); this.extras.forEach((s, i) => { s.update(real); s.turn = 0; }); }
     if (this.state !== 'pause') { this.range.update(dt); this.fx.update(dt, g.camera); }
     const F = g.fx, low = play && !this.player.dead ? clamp((45 - this.player.hp) / 45, 0, 1) * .5 : 0; F.hurt += (low - F.hurt) * (1 - Math.exp(-real * 2.2)); F.dead += ((this.player.dead && (play || this.state === 'over') ? 1 : 0) - F.dead) * (1 - Math.exp(-real * 2)); if (!play) F.ads = 0;
-    this.sunFollow(); if (this.frame % 4 === 1 || this.frame < 4) this.adapt(real * 4, this.frame < 4 || this.lastState !== this.state); this.lastState = this.state; this.audio.listener(g.camera); if (play && !this.vr.on) this.hud.update(real); this.vr.end(real); g.render(real, this.clock);
+    this.sunFollow(); if (this.frame % 10 === 1) this.level.cull(g.camera.getWorldPosition(t1), this.vr.on || g.quality < 1); if (this.frame % 4 === 1 || this.frame < 4) this.adapt(real * 4, this.frame < 4 || this.lastState !== this.state); this.lastState = this.state; this.audio.listener(g.camera); if (play && !this.vr.on) this.hud.update(real); this.vr.end(real); g.render(real, this.clock);
   }
 }
 const game = window.game = new Game();

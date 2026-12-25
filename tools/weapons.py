@@ -8,7 +8,7 @@ from scipy.ndimage import gaussian_filter as Gf
 OUT = sys.argv[1]; RES = int(sys.argv[sys.argv.index('--res') + 1]) if '--res' in sys.argv else 2048
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'
 #          albedo              rough metal wear stipple
-M = dict(alu=((.034, .035, .037), .46, .0, 1, 0), poly=((.028, .028, .029), .62, .0, .25, 1), steel=((.10, .10, .105), .34, .9, .6, 0), black=((.016, .016, .017), .5, .0, .5, 0), bright=((.52, .51, .49), .28, 1, 0, 0),
+M = dict(alu=((.030, .031, .033), .50, .0, .55, 0), poly=((.028, .028, .029), .62, .0, .25, 1), steel=((.060, .060, .063), .38, .9, .45, 0), black=((.017, .017, .018), .52, .0, .10, 0), bright=((.52, .51, .49), .28, 1, 0, 0),
          brass=((.62, .42, .16), .26, 1, 0, 0), copper=((.55, .27, .15), .3, 1, 0, 0), tan=((.21, .165, .115), .58, .0, .4, 1), white=((.8, .8, .78), .5, 0, 0, 0), rubber=((.022, .022, .022), .85, 0, 0, 1), olive=((.075, .085, .045), .55, .0, .8, 0), slide=((.028, .029, .031), .36, .3, 1.2, 0))
 MI = {k: i for i, k in enumerate(M)}; parts = {}
 def mk(bm, mat, part, bev=0, seg=2, cuts=(), ang=30, sub=0):
@@ -91,14 +91,24 @@ for t in np.linspace(.42, .92, 7): mk(prof([(ym(t) + .0302, zm(t) + .010 * t + .
 mk(prof([(ym(1) + .033, zm(1) + .013), (ym(1) - .033, zm(1) - .003), (ym(1) - .031, zm(1) - .014), (ym(1) + .035, zm(1) + .002)], .028), 'poly', 'mag', .003, 3)
 for i, x in enumerate((-.0045, .0045)): z = -.0445 - i * .006; mk(lathe([(.0045, 0), (.0048, .002), (.0048, .034), (.0031, .038), (.0031, .044)], (x, .049, z), n=14), 'brass', 'mag'); mk(lathe([(.0029, 0), (.0027, .006), (.0012, .013), (.0003, .0145)], (x, .093, z), n=12), 'copper', 'mag')
 # optic (tube red dot) + mount
-zo = .0725; mk(lathe([(.0150, 0), (.0172, .001), (.0185, .003), (.0185, .012), (.0165, .015), (.0165, .052), (.0185, .055), (.0185, .067), (.0172, .069), (.0150, .070), (.0142, .067), (.0142, .003)], (0, .005, zo), n=40, close=True), 'black', P)
+zo = .0725; mk(lathe([(.0150, 0), (.0172, .001), (.0185, .003), (.0185, .012), (.0165, .015), (.0165, .052), (.0185, .055), (.0185, .067), (.0172, .069), (.0150, .070), (.0142, .067), (.0142, .003)], (0, .005, zo), n=72, close=True), 'black', P, 0, 2, (), 40); mk(lathe([(.0186, 0), (.0190, .0004), (.0190, .0016), (.0186, .0020)], (0, .0085, zo), n=72, close=True), 'black', P); [mk(cyl((.0186 * np.cos(a), .0610 + .005, zo + .0186 * np.sin(a)), (np.cos(a), 0, np.sin(a)), .0013, .0010, 6), 'steel', P) for a in (2.2, 3.4)]
 mk(prof([(.012, .0350), (.070, .0350), (.066, .046), (.058, .058), (.024, .058), (.016, .046)], .022), 'black', P, .002); mk(box(0, .041, .0385, .034, .046, .007), 'black', P, .002); mk(cyl((.0195, .030, .0385), X, .0055, .006, 6), 'steel', P, .0006); mk(cyl((.0195, .052, .0385), X, .0055, .006, 6), 'steel', P, .0006)
 mk(cyl((.0215, .038, zo), X, .0085, .012, 24), 'black', P, .001); mk(cyl((0, .038, zo + .0195), Z_, .0085, .010, 24), 'black', P, .001)
 for i in range(12): a = i / 12 * 2 * np.pi; mk(box(.0275, .038 + .0085 * np.cos(a), zo + .0085 * np.sin(a), .006, .0014, .0014, a), 'black', P)
 # light on right rail
 mk(lathe([(.0092, 0), (.0100, .002), (.0100, .055), (.0128, .064), (.0128, .082), (.0112, .083), (.0112, .078), (.0, .078)][:-1], (.036, .275, .004), n=28), 'black', P); mk(box(.0275, .305, .004, .008, .036, .014), 'black', P, .0015); mk(cyl((.036, .3535, .004), Y, .0110, .001, 24), 'bright', P)
 # folded backup sights + hand stop
-for y in (-.078, .335): mk(box(0, y, .0385, .022, .034, .008), 'poly', P, .002); mk(box(0, y + .004, .0435, .012, .020, .004), 'poly', P, .001)
+for y, sg in ((-.074, 1), (.338, -1)):  # clamp base, hinge, folded leaf with aperture / post, windage drum, cross bolt
+    mk(prof([(y - .017, .0290), (y + .017, .0290), (y + .017, .0375), (y + .012, .0400), (y - .012, .0400), (y - .017, .0375)], .0235), 'alu', P, .0014, 2, [cut(box(0, y - sg * .004, .0415, .0135, .030, .0085))])
+    mk(cyl((0, y + sg * .0115, .0400), X, .0030, .0225, 16), 'steel', P, .0004); mk(cyl((-.0128, y - .002, .0335), X, .0036, .0035, 6), 'steel', P, .0005); mk(cyl((.0130, y - .002, .0335), X, .0030, .0030, 14), 'steel', P, .0004); mk(box(-.0147, y - .002, .0335, .0006, .0048, .0010), 'black', P)
+    mk(prof([(y + sg * .0125, .0385), (y + sg * .0125, .0418), (y - sg * .008, .0425), (y - sg * .008, .0392)], .0115), 'steel', P, .0008, 2, [cut(box(0, y - sg * .001, .0425, .0060, .010, .003))])
+    mk(lathe([(.0022, 0), (.0062, 0), (.0066, .0008), (.0066, .0026), (.0060, .0034), (.0022, .0034)], (0, y - sg * .0118, .0390), Z_, 28, True), 'steel', P, 0)
+    mk(lathe([(.0050, 0), (.0056, .0006), (.0056, .0040), (.0050, .0046)], (.0118, y + sg * .0115, .0400), X, 22), 'steel', P)
+    for i in range(11): a = i / 11 * 2 * np.pi; mk(box(.0142, y + sg * .0115 + .0056 * np.cos(a), .0400 + .0056 * np.sin(a), .0036, .0009, .0009, a), 'steel', P)
+# upper receiver: ridge line, rivets, sling swivel, forward-assist boss on the off side, takedown tabs
+mk(prof([(-.094, -.0125), (.108, -.0125), (.108, -.0095), (-.094, -.0095)], .0418), 'alu', P, .0009, 2); mk(prof([(-.092, .0205), (.106, .0205), (.106, .0235), (-.092, .0235)], .0300), 'alu', P, .0010, 2)
+for y in (-.060, .020, .090): mk(cyl((-.0202, y, .0125), X, .0021, .0012, 14), 'steel', P, .0003); mk(cyl((-.0209, y, .0125), X, .0010, .0008, 6), 'black', P)
+mk(lathe([(.0040, 0), (.0072, 0), (.0078, .0008), (.0078, .0028), (.0068, .0036), (.0040, .0036)], (-.0200, -.108, -.006), (-1, 0, 0), 24, True), 'steel', P, 0)
 mk(prof([(.190, -.0265), (.255, -.0265), (.250, -.034), (.236, -.040), (.222, -.056), (.212, -.058), (.205, -.052), (.200, -.036)], .020), 'poly', P, .005, 3)
 
 # ================= PISTOL  (bore axis z=0, trigger near y=0)
@@ -146,12 +156,12 @@ a = np.empty(RES * RES * 4, np.float32); img.pixels.foreach_get(a); a = a.reshap
 mid = np.clip(np.round(a[..., 0] * 16), 0, len(M) - 1).astype(int); edge = np.clip(1 - a[..., 1], 0, 1); aoo = np.clip(a[..., 2], 0, 1); tb = lambda i: np.array([m[i] for m in M.values()], np.float32)[mid]
 def fbm(n, beta, seed): r_ = np.random.default_rng(seed); fy, fx = np.meshgrid(np.fft.fftfreq(n) * n, np.fft.rfftfreq(n) * n, indexing='ij'); k = np.hypot(fx, fy); k[0, 0] = 1; q = np.fft.irfft2(np.fft.rfft2(r_.standard_normal((n, n))) * k ** -beta, (n, n)); return ((q - q.mean()) / q.std()).astype(np.float32)
 f1, f2, f3 = fbm(RES, 1.3, 1), fbm(RES, .8, 2), fbm(RES, 1.7, 3); st = lambda v, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((v - lo) / (hi - lo), 0, 1))
-col, rough, met, wear, stip = tb(0), tb(1), tb(2), tb(3), tb(4); w = st(edge * 6 + f1 * .16 + f2 * .10, .42, .85) * np.clip(wear, 0, 1); scr = st(f2 + f1 * .5, 2.5, 3.2) * wear * .5; w = np.clip(np.maximum(w * .8, scr), 0, 1)[..., None]
-dust = st(f3 + (1 - aoo) * 2.2, .4, 2.6) * .30 * (met < .5); c = col * (1 + .10 * f1[..., None] + .05 * f2[..., None]); bare = np.where((stip > .5)[..., None], col * 2.4 + .01, np.array((.42, .41, .40), np.float32)); c = c * (1 - w) + bare * w; c = c * (1 - dust[..., None]) + np.array((.17, .145, .115)) * dust[..., None]
+col, rough, met, wear, stip = tb(0), tb(1), tb(2), tb(3), tb(4); w = st(edge * 5 + f1 * .30 + f3 * .22 + f2 * .12, .80, 1.35) * np.clip(wear, 0, 1); scr = st(f2 + f1 * .5, 2.5, 3.2) * wear * .5; w = np.clip(np.maximum(w * .8, scr), 0, 1)[..., None]
+dust = st(f3 + (1 - aoo) * 2.2, .4, 2.6) * .30 * (met < .5); c = col * (1 + .10 * f1[..., None] + .05 * f2[..., None]); bare = np.where((stip > .5)[..., None], col * 2.4 + .01, np.array((.30, .295, .285), np.float32)); c = c * (1 - w) + bare * w; c = c * (1 - dust[..., None]) + np.array((.17, .145, .115)) * dust[..., None]
 rough = np.clip(rough + .06 * f1 + .05 * f2 + dust * .5 - .05 * w[..., 0], .12, 1); met = np.clip(met * (1 - dust) + w[..., 0] * (stip < .5) * .85, 0, 1)
 r = np.random.default_rng(5); h = Gf(r.standard_normal((RES, RES)).astype(np.float32), 1.3); h /= h.std(); H = h * np.where(stip > .5, .11, .03) - scr * .4; dx = np.roll(H, -1, 1) - np.roll(H, 1, 1); dy = np.roll(H, -1, 0) - np.roll(H, 1, 0); n = np.stack([-dx * .6, dy * .6, np.ones_like(H)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
-s = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.clip(x, 1e-6, None) ** (1 / 2.4) - .055); sv = lambda v, p, q=88: Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/tex/{p}', quality=q, subsampling=0)
-sv(s(c), 'gun_c.jpg'); sv(np.stack([aoo ** .8, rough, met], -1), 'gun_o.jpg'); sv(n * .5 + .5, 'gun_n.jpg', 82)
+s = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.clip(x, 1e-6, None) ** (1 / 2.4) - .055); sv = lambda v, p, q=84: Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/tex/{p}', quality=q, subsampling=0)
+sv(s(c), 'gun_c.jpg'); sv(np.stack([aoo ** .8, rough, met], -1).reshape(RES // 2, 2, RES // 2, 2, 3).mean((1, 3)), 'gun_o.jpg'); Image.fromarray((np.clip(n[::max(1, RES // 2048), ::max(1, RES // 2048)] * .5 + .5, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/tex/gun_n.jpg', quality=80, subsampling=0)
 
 # ================= export
 def arrays(me):

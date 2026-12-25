@@ -18,10 +18,10 @@ class Builder:
             l = np.linalg.norm(n)
             if l < 1e-10: continue
             n /= l; ax = int(np.argmax(np.abs(n) + V(0, 0, 1e-4))); a, b = AX[ax]; sg = 1 if n[ax] > 0 else 0
-            b0 = len(P)
+            b0 = len(P); swp = mat == 'wood' and np.ptp(p[:, b]) > 1.6 * np.ptp(p[:, a])  # grain follows the long side of a board
             for q, i in zip(p, f):
                 P.append(q); N.append(n if normals is None else normals[i]); u = q[a] * (1 if (sg == 1) != (ax == 1) else -1); w = q[b]
-                U.append((u * k + uvoff[0], w * k + uvoff[1])); C2.append((u, w)); CH.append((0 if sub is None else sub[fi]) * 6 + ax * 2 + sg)
+                U.append((w * k + uvoff[0], u * k + uvoff[1]) if swp else (u * k + uvoff[0], w * k + uvoff[1])); C2.append((u, w)); CH.append((0 if sub is None else sub[fi]) * 6 + ax * 2 + sg)
             I += [(b0, b0 + j, b0 + j + 1) for j in range(1, len(f) - 1)]
         P = np.array(P) @ R.T + V(*pos); N = np.array(N) @ R.T
         c = np.tile(np.asarray(color, float), (len(P), 1))

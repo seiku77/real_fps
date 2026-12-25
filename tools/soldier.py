@@ -1,4 +1,4 @@
-"""Soldier (rigged) + first-person hands. usage: soldier.py <ara3d-data/assets (CC0 MakeHuman data)> <assets>"""
+"""Soldier (rigged) + first-person hands. usage: soldier.py <ara3d-data/assets (CC0 MakeHuman data)> <assets> <sleeve.npz>"""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 import numpy as np, mhpack, glbio, bpy, bmesh
@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from PIL import Image
 from scipy.ndimage import gaussian_filter as Gf
-A, OUT = sys.argv[1:3]; V = lambda *a: np.array(a, float); rng = np.random.default_rng(3)
+A, OUT, SLEEVE = sys.argv[1:4]; V = lambda *a: np.array(a, float); rng = np.random.default_rng(3)
 # ---------- body
 bm_, ba = mhpack.load(f'{A}/base.pack'); tm, ta = mhpack.load(f'{A}/targets.pack'); X = ba['positions'].reshape(-1, 3).astype(float).copy()
 def target(n, w):
@@ -198,25 +198,30 @@ fR, fL = hframe('R', GR, .017), hframe('L', GL, .026); prims = finish(out); prin
 import json
 json.dump(dict(handR=ex(fR), handL=ex(fL), eye=[0, float(eye), float(hz + rz)], bones=[(b['name'], b['head']) for b in bones]), open(f'{OUT}/soldier.json', 'w')); glbio.write(f'{OUT}/soldier.glb', prims, bones)
 # ---------- first-person hands in grasp frame
+SL = np.load(SLEEVE)
+def glovemesh(P, F, s):
+    """subdivided glove: suede palm and finger tips, softer back, stitched seams between them"""
+    u, inv = np.unique(F, return_inverse=True); me = bpy.data.meshes.new('g'); me.from_pydata(P[u].tolist(), [], inv.reshape(-1, 4).tolist()); ob = bpy.data.objects.new('g', me); bpy.context.scene.collection.objects.link(ob); m = ob.modifiers.new('s', 'SUBSURF'); m.levels = m.render_levels = 1
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); Q = np.array([v.co for v in ev.vertices]); f = np.array([p.vertices[:] for p in ev.polygons]); bpy.data.objects.remove(ob); n = vnorm(Q, quads2(f))
+    w, m_, F_, U, N = handframe(s); N, F_, U = (xf(v) - xf(V(0, 0, 0)) for v in (N, F_, U)); r_ = np.random.default_rng(8); D = r_.normal(size=(30, 3)); ph = r_.uniform(0, 6.28, 30); nz = lambda k: np.cos(Q @ (D * k).T + ph).sum(1) / np.sqrt(15)
+    side = n @ N; e = side + nz(55) * .10; palm = np.clip((e + .12) / .05, 0, 1)[:, None]; seam = np.exp(-((e + .12) / .035) ** 2)[:, None]; fold = np.abs(nz(150)); fold2 = np.abs(nz(70)); wr_ = (1 - np.clip(fold / .5, 0, 1)) * .0007 + (1 - np.clip(fold2 / .35, 0, 1)) * .0009
+    Q = Q + n * (.0006 - wr_ - seam[:, 0] * .0008)[:, None]; c = V(.075, .070, .058) * (1 - palm) + V(.030, .028, .026) * palm; c = c * (1 - .45 * seam) * (1 - .35 * np.clip(wr_ / .0012, 0, 1))[:, None] * (1 + .08 * nz(30))[:, None]; return Q, f, np.clip(c * 1.5, 0, 1)
 fp = []
 for s, (o, R) in (('R', fR), ('L', fL)):
-    k = nm.index(f'hand{s}'); a = nm.index(f'farm{s}'); out.clear(); sel = np.all(isbody[BF], 1) & np.all(RW[BF][:, :, k] > .06, 1); P = glove; add('gear', P, RW, BF[sel], None, (.105, .10, .088))
+    k = nm.index(f'hand{s}'); a = nm.index(f'farm{s}'); out.clear(); sel = np.all(isbody[BF], 1) & np.all(RW[BF][:, :, k] > .06, 1); GP, GF, GC = glovemesh(glove, BF[sel], s); add('glove', GP, np.tile(RG(f'hand{s}'), (len(GP), 1)), GF, None, GC)
     w, m, F, U, N = handframe(s)
     for f in (2, 3, 4, 5):  # knuckle armour + finger pads
         Mx = (GR if s == 'R' else GL); kn = (Mx[f'finger{f}-1.{s}'] @ np.append(H(f'finger{f}-2.{s}'), 1))[:3]; h1 = H(f'finger{f}-1.{s}'); d1 = xf(kn) - xf(h1); L1 = np.linalg.norm(d1); d1 /= L1; ax = np.cross(d1, N); ax /= np.linalg.norm(ax); up = np.cross(ax, d1); up = up if up @ N < 0 else -up; block(xf(h1) + up * .0165, np.stack([ax, d1, np.cross(ax, d1)], 1), (.017, .026, .007), 'hard', (.05, .05, .048), RG(f'hand{s}'), .003); block(xf(h1) + d1 * L1 * .6 + up * .0125, np.stack([ax, d1, np.cross(ax, d1)], 1), (.013, .020, .005), 'hard', (.06, .06, .055), RG(f'hand{s}'), .002)
     fa = xf(H(f'lowerarm01.{s}')); wr = xf(w); dz = fa - wr; dz /= np.linalg.norm(dz); q = np.array([wr + dz * .012 * 0 + rotv(dz, t) @ (np.cross(dz, V(0, 1, 0)) / np.linalg.norm(np.cross(dz, V(0, 1, 0)))) * (.0335 if j in (0, 3) else .0365) + dz * z for j, z in enumerate((-.004, .004, .030, .042)) for t in np.arange(17) / 16 * 2 * np.pi]); add('gear', q, np.tile(RG(f'hand{s}'), (len(q), 1)), [f_ for j in range(3) for i in range(16) for f_ in [(j * 17 + i, j * 17 + i + 1, (j + 1) * 17 + i + 1, (j + 1) * 17 + i)]], None, (.075, .072, .065)); q0 = out[-1]; nn_ = vnorm(q0['P'], q0['T']); 
     if ((nn_ * (q0['P'] - wr)).sum()) < 0: q0['T'] = q0['T'][:, ::-1]
     # sleeve: a wrinkled camouflage tube from the glove cuff to past the elbow
-    r3 = np.random.default_rng(11); nt, nz_ = 88, 76; th = np.arange(nt) / nt * 2 * np.pi; Ln = np.linalg.norm(fa - wr) + .10; ex_ = np.cross(dz, V(0, 1, 0)); ex_ /= np.linalg.norm(ex_); ey_ = np.cross(dz, ex_)
-    def fbm(p, f, k=26): d = r3.normal(size=(k, 3)) * f; ph = r3.uniform(0, 6.28, k); return np.cos(p @ d.T + ph).sum(1) / np.sqrt(k / 2)
-    zz = np.concatenate([[.034, .024, .020], np.linspace(.021, Ln, nz_ - 3)]); rr = .0415 + .021 * np.clip(zz / .20, 0, 1) ** .8; Z, TH = np.repeat(zz, nt), np.tile(th, nz_); cyl = np.stack([np.cos(TH) * .05, np.sin(TH) * .05, Z], 1)
-    fold = 1 - np.abs(fbm(cyl * V(.55, .55, 1.5) + 0, 30)) * 1.15; fold2 = fbm(cyl * V(.8, .8, 1.3), 95); cuff = np.clip((Z - .046) / .008, 0, 1); dr = (.0050 * fold + .0010 * fold2) * np.clip((Z - .046) / .05, 0, 1) + .0022 * (1 - cuff) + .0009 * np.sin(np.clip((Z - .021) / .025, 0, 1) * np.pi); R_ = np.repeat(rr, nt) + dr; R_[:nt] -= .010; R_[nt:2 * nt] -= .0035
-    SP = wr + dz * Z[:, None] + (ex_ * (np.cos(TH) * R_)[:, None] + ey_ * (np.sin(TH) * R_ * .92)[:, None]); n1, n2, n3 = fbm(cyl, 34), fbm(cyl + .3, 48), fbm(cyl, 75); st = lambda v, e: np.clip((v - e) / .10 + .5, 0, 1)[:, None]
-    cc = np.tile(V(.215, .195, .135), (len(SP), 1)); cc = cc + (V(.105, .118, .070) - cc) * st(n1 + n3 * .22, .25); cc = cc + (V(.115, .080, .050) - cc) * st(n2 + n3 * .25, .75); cc = cc + (V(.29, .265, .195) - cc) * st(-n1 + n3 * .3 - n2 * .3, 1.0); cc *= (.80 + .20 * np.clip(fold, -.5, 1))[:, None] * np.where(np.abs(Z - .046) < .003, .62, 1)[:, None]
-    q = [(j * nt + i, j * nt + (i + 1) % nt, (j + 1) * nt + (i + 1) % nt, (j + 1) * nt + i) for j in range(nz_ - 1) for i in range(nt)]; add('gear', SP, np.tile(RG(f'hand{s}'), (len(SP), 1)), q, None, cc); q0 = out[-1]
+    ex_ = np.cross(dz, V(0, 1, 0)); ex_ /= np.linalg.norm(ex_); ey_ = np.cross(dz, ex_); q = SL['P']; nz_, nt = q.shape[:2]; sgx = 1 if s == 'R' else -1
+    q = np.concatenate([q[:1] * (.80, .80, 1) + (0, 0, .010), q[:1] * (.93, .93, 1) - (0, 0, .001), q], 0); cav = np.concatenate([np.full((2, nt), -.004), SL['cav']]); tv = np.concatenate([np.full((2, nt), SL['T'][0, 0]), SL['T']]); nz_ += 2
+    SP = (wr - dz * .012 + dz * q[..., 2:3] + ex_ * q[..., :1] * sgx + ey_ * q[..., 1:2] * .95).reshape(-1, 3); shade = np.clip(1 + cav * 42, .52, 1.12); hem = 1 - .28 * (np.abs(tv * float(SL['L']) - .020) < .0022); cc = np.repeat((shade * hem).reshape(-1, 1), 3, 1) * .86
+    q = np.array([(j * nt + i, j * nt + (i + 1) % nt, (j + 1) * nt + (i + 1) % nt, (j + 1) * nt + i) for j in range(nz_ - 1) for i in range(nt)]); v_ = tv[:, 0] * float(SL['L']) / .34; uvq = np.array([[(i / nt, v_[j]), ((i + 1) / nt, v_[j]), ((i + 1) / nt, v_[j + 1]), (i / nt, v_[j + 1])] for j in range(nz_ - 1) for i in range(nt)]); add('sleeve', SP, np.tile(RG(f'hand{s}'), (len(SP), 1)), q, uvq, cc); q0 = out[-1]
     if (vnorm(q0['P'], q0['T']) * (q0['P'] - wr - dz * ((q0['P'] - wr) @ dz)[:, None])).sum() < 0: q0['T'] = q0['T'][:, ::-1]
     allb = BVHTree.FromPolygons(np.concatenate([p['P'] for p in out]).tolist(), np.concatenate([p['T'] + o2 for p, o2 in zip(out, np.cumsum([0] + [len(p['P']) for p in out]))]).tolist()); pr = finish(out, skin=False)
-    for p in pr: q = p['attrs']; q['TEXCOORD_0'] = q['TEXCOORD_0'] * (4.2 if p['mat'] == 'gear' else 1); q['POSITION'] = ((q['POSITION'] - o) @ R).astype(np.float32); q['NORMAL'] = (q['NORMAL'] @ R).astype(np.float32); p['name'] = f'{s}_{p["name"]}'; fp.append(p)
+    for p in pr: q = p['attrs']; q['TEXCOORD_0'] = q['TEXCOORD_0'] * (4.2 if p['mat'] == 'gear' else 2.3 if p['mat'] == 'glove' else 1); q['POSITION'] = ((q['POSITION'] - o) @ R).astype(np.float32); q['NORMAL'] = (q['NORMAL'] @ R).astype(np.float32); p['name'] = f'{s}_{p["name"]}'; fp.append(p)
     print(s, 'wrist', (wr - o) @ R, 'elbow', (fa - o) @ R, {p['name']: len(p['index']) for p in pr})
 glbio.write(f'{OUT}/hands.glb', fp)
 # ---------- cloth texture
