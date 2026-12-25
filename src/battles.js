@@ -2,9 +2,11 @@
 // The dates, places and numbers shown to the player follow the usual accounts; the fighting itself is a game.
 import * as THREE from 'three';
 import { Mode, V, by } from './mode.js';
-import { Man, MOUNT, SIDES } from './men.js';
+import { Man, MOUNT, SIDES, cloth } from './men.js';
 import { Front } from './front.js';
 import { patchDyn, ambUniform } from './gfx.js';
+import { Real } from './real.js';
+import { Life } from './life.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], { min, max, abs, hypot, sin, cos } = Math, t1 = V(), t2 = V(), UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp;
 
 const NOTE = {
@@ -22,7 +24,7 @@ class War extends Mode {
   up() { return this.mates.filter(m => !m.dead); }
   get stage() { return this.stages[this.no]; }
   begin() {
-    const g = this.g, L = this.L = g.level; L.open(false); L.sail(1); g.arms.wear(SIDES[this.me].cloth); g.mod.wind = by(g, 2, 1, 0); for (const w of Object.values(g.arms.w)) w.reserve = Math.round(w.reserve * 1.5); this.score = 0; this.shT = 3; this.setup(); const K = War.keep, k = this.constructor.key; if (!g.again) delete K[k]; const s = K[k] || 0; if (s > 0) { this.resume(s); this.to(s); this.say('途中から再開', this.stage.sub, 4.5); } else this.arrive(); if (g.vr.on) g.vr.turned();
+    const g = this.g, L = this.L = g.level; L.open(false); L.sail(1); g.arms.wear(cloth(this.me, L), this.me === 'jp' ? [1.9, 1.62, 1.2] : null); g.mod.wind = by(g, 2, 1, 0); for (const w of Object.values(g.arms.w)) w.reserve = Math.round(w.reserve * 1.5); this.score = 0; this.shT = 3; if (g.set.real !== false) this.real = new Real(this, this.me === 'us' ? by(g, 40, 28, 18) : by(g, 14, 9, 6)); this.life = new Life(this); this.setup(); const K = War.keep, k = this.constructor.key; if (!g.again) delete K[k]; const s = K[k] || 0; if (s > 0) { this.resume(s); this.to(s); this.say('途中から再開', this.stage.sub, 4.5); } else this.arrive(); if (g.vr.on) g.vr.turned();
   }
   stand(x, z, yaw) { const P = this.g.player; P.pos.set(x, this.L.h(x, z), z); P.vel.set(0, 0, 0); P.yaw = yaw; P.pitch = 0; P.head.copy(P.pos).setY(P.pos.y + 1.66); }
   to(n) { this.no = n; const s = this.stage; this.T = 0; if (n > 0) War.keep[this.constructor.key] = n; for (const m of this.marks) m.remove(); this.marks = []; this.goalM = s.mark ? this.mark(s.mark[0], V(s.mark[1], this.L.h(s.mark[1], s.mark[2]), s.mark[2]), 1.9) : null; this.say(s.name, s.sub, 5); this.radio(); if (n > 0) { this.g.resupply(); this.g.hud.feed('弾薬を補給'); } s.on?.call(this); }
@@ -34,7 +36,7 @@ class War extends Mode {
   guns(side) { this.nests = this.L.nests.map((n, i) => ({ n, side, left: n.open ? 1 : by(this.g, 1, 1, 2), men: [], t: 0, name: n.open ? '機関銃座' : 'トーチカ' })); for (const q of this.nests) this.crew(q); }
   crew(q) { const n = q.n, ally = q.side === this.me, o = { job: 'gun', arm: MOUNT[q.side], face: 0, arc: n.open ? 1.05 : .72, stoop: n.open ? 0 : .37, free: true, keen: 1.05 }; q.men.push(ally ? this.ally(q.side, n.man.clone(), { ...o, hp: 160 }) : this.foe(q.side, n.man.clone(), o)); }
   silence(dt) {
-    const g = this.g, P = g.player.pos; for (const q of this.nests) { if (q.off || q.men.some(m => !m.dead)) { q.t = 0; continue; } q.t += dt; const near = min(P.distanceTo(q.n.man), ...this.up().map(m => m.pos.distanceTo(q.n.man))) < 8; if (!q.left || near) { q.off = true; if (q.m) q.m.off = true; if (q.side !== this.me) { this.score += 300; g.hud.pop(`${q.name}を制圧`, '+300'); g.vr.toast(`${q.name}を制圧`, '+300', 1.6); this.radio(); } } else if (q.t > by(g, 15, 11, 8) && (!q.n.open || g.camDir(t1).dot(t2.subVectors(q.n.man, P)) < 0 || P.distanceTo(q.n.man) > 26)) { q.left--; q.t = 0; this.crew(q); } }
+    const g = this.g, P = g.player.pos; for (const q of this.nests) { if (q.off || q.men.some(m => !m.dead)) { q.t = 0; continue; } q.t += dt; const near = min(P.distanceTo(q.n.man), ...this.up().map(m => m.pos.distanceTo(q.n.man))) < 8; if (!q.left || near) { q.off = true; if (q.m) q.m.off = true; if (q.side !== this.me) { this.score += 300; if (this.real) g.hud.feed(`${q.name}を制圧`); else g.hud.pop(`${q.name}を制圧`, '+300'); g.vr.toast(`${q.name}を制圧`, '+300', 1.6); this.radio(); } } else if (q.t > by(g, 15, 11, 8) && (!q.n.open || g.camDir(t1).dot(t2.subVectors(q.n.man, P)) < 0 || P.distanceTo(q.n.man) > 26)) { q.left--; q.t = 0; this.crew(q); } }
   }
   // ---------- shells
   /** rate: seconds between shells. The place is near enough to frighten, never on top of the player */
@@ -46,20 +48,26 @@ class War extends Mode {
   }
   splash(p, k = 1) { const F = this.g.fx; for (let i = 0; i < 46 * k; i++) { const a = rnd(0, 6.28), q = rnd(.02, .4), h = rnd(5, 17) * Math.sqrt(k); F.part({ p: V(p.x + cos(a) * .4, p.y + .1, p.z + sin(a) * .4), v: V(cos(a) * q * h * .5, h, sin(a) * q * h * .5), s: rnd(.3, .7) * k, life: rnd(1, 2.3), c: [.62, .66, .68], a: rnd(.5, .9), grow: 3, drag: 1.5, g: 8 }); } this.g.audio.play('boom', { pos: p, ref: 8, gain: .9, rate: .8 }); }
   /** men fall in behind while the player looks ahead */
-  relief(dt, cap, o = {}) { if ((this.reT = (this.reT ?? 3) - dt) > 0 || this.up().length >= cap) return; this.reT = rnd(1.5, 3.5); const p = this.behind(); if (p) this.ally(this.me, p, { job: 'push', lane: this.g.player.pos.x + rnd(-14, 14), ...o }); }
+  relief(dt, cap, o = {}) { if ((this.reT = (this.reT ?? 3) - dt) > 0 || this.up().length >= cap || this.real?.pool <= 0) return; this.reT = rnd(1.5, 3.5); const p = this.behind(); if (p) { this.ally(this.me, p, { job: 'push', lane: this.g.player.pos.x + rnd(-14, 14), ...o }); if (this.real) this.real.pool--; } }
   /** somewhere the player does not see, on the side his own people come from */
   behind() { const g = this.g, P = g.player, L = this.L, s = this.me === 'us' ? 1 : -1, S = this.me === 'us' ? [...L.lee] : L.back; for (let i = 0; i < 60; i++) { const p = pick(S), d = p.distanceTo(P.pos), f = (p.z - P.pos.z) * s; if (f < 4 || d < 13 || d > 48) continue; if (g.camDir(t1).dot(t2.subVectors(p, P.pos)) < 0 || L.blocked(P.head, t2.copy(p).setY(p.y + 1.2))) return p.clone(); } return null; }
   /** something burns in the distance: black smoke that leans with the wind */
   update(dt) {
-    const g = this.g; this.T += dt; this.rumble(dt); this.silence(dt); this.fall(dt); for (const m of this.mates) m.update(dt); const d = this.mates.filter(m => m.dead && m.deadT > 6); if (d.length > (this.few ? 4 : 8)) { const e = d.find(m => t1.subVectors(m.pos, g.player.pos).dot(g.camDir(t2)) < 0 || m.pos.distanceTo(g.player.pos) > 45); if (e) { e.remove(); this.mates.splice(this.mates.indexOf(e), 1); } } this.tidy(this.few ? 5 : 9);
+    const g = this.g; this.T += dt; this.real?.update(dt); if (g.player.dead) return; this.rumble(dt); this.silence(dt); this.fall(dt); for (const m of this.mates) m.update(dt); const d = this.mates.filter(m => m.dead && m.deadT > 6); if (d.length > (this.few ? 4 : 8)) { const e = d.find(m => t1.subVectors(m.pos, g.player.pos).dot(g.camDir(t2)) < 0 || m.pos.distanceTo(g.player.pos) > 45); if (e) { e.remove(); this.mates.splice(this.mates.indexOf(e), 1); } } this.tidy(this.few ? 5 : 9);
     if (this.over !== undefined) { if ((this.over -= dt) <= 0) g.finish(true); return; } this.stage?.run?.call(this, dt);
+  }
+  frame(dt) { super.frame(dt); this.real?.frame(dt); this.life?.update(dt); }
+  hint() { return this.real?.note || ''; }
+  /** the last ones do not hide for ever: they are shown, and come out */
+  flush(dt) {
+    if ((this.lastT = (this.lastT ?? 0) + dt) < 14) return; const P = this.g.player.pos; for (const e of this.alive()) { if (!e.shown) { e.shown = this.mark('敵', e.pos, 2.1); e.job = 'push'; e.lane = P.x + rnd(-6, 6); } } for (const e of this.g.enemies) if (e.shown) { e.shown.at.set(e.pos.x, e.pos.y + 2.1, e.pos.z); if (e.dead) e.shown.off = true; }
   }
   /** the rest of the front: guns and machine guns far away on both sides */
   rumble(dt) { if ((this.rumT = (this.rumT ?? 2) - dt) > 0) return; const P = this.g.player.pos, a = this.g.audio, s = Math.random() < .5 ? -1 : 1, big = Math.random() < .6, p = V(P.x + s * rnd(120, 260), P.y + 5, P.z + rnd(-120, 60)); this.rumT = rnd(1.2, 4.2); if (big) a.play('boom', { pos: p, gain: .5, rate: rnd(.42, .60), ref: 34, wet: .9 }); else for (let i = 0, n = 4 + Math.random() * 9 | 0; i < n; i++) a.play('far*', { pos: p, gain: .22, rate: .9, ref: 30, delay: i * .085, wet: .9 }); }
   win(a, b) { if (this.over !== undefined) return; this.over = 4.5; delete War.keep[this.constructor.key]; for (const m of this.marks) m.off = true; this.say(a, b, 4.5); this.radio(); }
-  status() { const s = this.stage; return [s?.name || this.head, s?.info?.call(this) || `味方 ${this.up().length}`]; }
-  result(win, acc) { const g = this.g, s = g.stats; return { title: win ? this.won : '戦死', note: NOTE[this.constructor.front], score: s.kills * 100 + s.heads * 50 + this.score + max(0, this.no) * 300 + (win ? 2500 : 0), rows: [['到達', win ? '任務完了' : this.stage?.name || this.head], ['撃破', s.kills], ['命中率', acc + '%'], ['頭部命中', s.heads]] }; }
-  end() { this.g.arms.wear(null); this.mates.forEach(m => m.remove()); this.mates = []; if (this.L) { this.L.deck = null; this.L.open(false); this.L.sail(1); } }
+  status() { const s = this.stage; return [s?.name || this.head, (this.g.vr.on && this.real?.note) || s?.info?.call(this) || `味方 ${this.up().length}`]; }
+  result(win, acc) { const g = this.g, s = g.stats; const R = this.real; return { title: win ? this.won : R?.lost ? '部隊壊滅' : '戦死', note: NOTE[this.constructor.front], score: s.kills * 100 + s.heads * 50 + this.score + max(0, this.no) * 300 + (win ? 2500 + (R ? (this.up().length + R.pool) * 15 : 0) : 0), rows: [...(R ? [['交代した兵士', R.lost + '名'], ['残った兵力', this.up().length + max(0, R.pool) + '名']] : []), ['到達', win ? '任務完了' : this.stage?.name || this.head], ['撃破', s.kills], ['命中率', acc + '%'], ['頭部命中', s.heads]] }; }
+  end() { this.real?.end(); this.life?.end(); this.g.arms.wear(null); this.mates.forEach(m => m.remove()); this.mates = []; if (this.L) { this.L.deck = null; this.L.open(false); this.L.sail(1); } }
 }
 
 /** the way in by boat, across the beach, through the line and beyond */
@@ -91,12 +99,10 @@ class Landing extends War {
   }
   /** the last stand of the defenders: they come back from inland */
   back(dt, total) {
-    if (this.toCome === undefined) { this.toCome = total; this.cameT = 4; } const g = this.g, n = this.alive().length; if (this.toCome > 0 && n < (this.few ? 5 : 8) && (this.cameT -= dt) < 0) { this.cameT = rnd(.4, 1.6); const [x, z] = pick(this.L.plan.rear), p = this.spot(x + rnd(-3, 3), z + rnd(-2, 2)); if (p.distanceTo(g.player.pos) > 16) { this.toCome--; this.foe(this.foeS, p, { job: 'push', lane: g.player.pos.x + rnd(-13, 13), rest: [1.2, 3.6] }); } } this.stale = this.rest === this.toCome + n && !this.toCome ? (this.stale ?? 0) + dt : 0; this.rest = this.toCome + n; if (this.rest === 0) this.win(...this.fin); else if (this.rest < 3 || this.stale > 10) this.flush(dt);
+    if (this.toCome === undefined) { this.toCome = total; this.cameT = 4; } const g = this.g, n = this.alive().length; if (this.toCome > 0 && n < (this.few ? 5 : 8) && (this.cameT -= dt) < 0) { this.cameT = rnd(.4, 1.6); const [x, z] = pick(this.L.plan.rear), p = this.spot(x + rnd(-3, 3), z + rnd(-2, 2)); if (p.distanceTo(g.player.pos) > 16) { this.toCome--; this.foe(this.foeS, p, { job: 'push', lane: g.player.pos.x + rnd(-13, 13), rest: [1.2, 3.6] }); } } if (this.stage.rush && !this.rushed && this.T > 9 && this.toCome > 2) this.charge_(); this.stale = this.rest === this.toCome + n && !this.toCome ? (this.stale ?? 0) + dt : 0; this.rest = this.toCome + n; if (this.rest === 0) this.win(...this.fin); else if (this.rest < 3 || this.stale > 10) this.flush(dt);
   }
-  /** the last ones do not hide for ever: they are shown, and come out */
-  flush(dt) {
-    if ((this.lastT = (this.lastT ?? 0) + dt) < 14) return; const P = this.g.player.pos; for (const e of this.alive()) { if (!e.shown) { e.shown = this.mark('敵', e.pos, 2.1); e.job = 'push'; e.lane = P.x + rnd(-6, 6); } } for (const e of this.g.enemies) if (e.shown) { e.shown.at.set(e.pos.x, e.pos.y + 2.1, e.pos.z); if (e.dead) e.shown.off = true; }
-  }
+  /** a group comes on together with fixed bayonets */
+  charge_() { this.rushed = true; const g = this.g, P = g.player.pos, k = min(this.toCome, this.few ? 4 : by(g, 4, 6, 8)), S = this.L.plan.rear.map(([x, z]) => V(x, 0, z)).filter(p => hypot(p.x - P.x, p.z - P.z) > 18).sort((a, b) => a.distanceTo(P) - b.distanceTo(P)), at = S[0]; if (!at) return; for (let i = 0; i < k; i++) { this.toCome--; const e = this.foe(this.foeS, this.spot(at.x + rnd(-6, 6), at.z + rnd(-4, 3)), { job: 'rush', arm: 'type99' }); e.top *= rnd(1, 1.15); g.audio.play(Math.random() < .5 ? 'hurt*' : 'die*', { pos: e.eye(V()), gain: 1.6, ref: 9, rate: rnd(.6, .8), delay: rnd(0, 1.2), vary: 0 }); } this.say('突撃して来る！', '銃剣を付けた兵が、一斉に走って来る', 3); g.vr.pulse('left', 1, 200); }
 }
 /** out of the boat first, then the map of walkable ground counts */
 const setFree = m => { const u = m.update; m.update = function (dt) { u.call(this, dt); const L = this.g.level; if (this.free && L.nav[L.cell(this.pos.x, this.pos.z)]) { this.free = false; } }; };
@@ -129,7 +135,7 @@ export class Iwo extends Landing {
     { name: '黒い砂の段丘を登れ', sub: '敵の姿は見えない。段丘の陰まで進む', mark: ['段丘', 2, 30.5], line: 31, boats: true, info() { return this.calm ? '静かすぎる……' : `段丘まで ${max(0, Math.round(this.g.player.pos.z - 31))}m`; }, run(dt) { const P = this.g.player.pos; if (this.calm) { if (P.z < 45 || this.T > 14) { this.calm = false; this.shT = 0; this.say('砲撃だ！　伏せろ', '砂の中に隠された陣地が、一斉に撃ち始めた', 4); this.g.vr.pulse('left', 1, 250); } return; } this.barrage(dt, by(this.g, 2.2, 1.5, 1.1), [-66, 66, 16, 58]); if (P.z < 32.5) { this.score += 300; this.to(1); } } },
     { name: '隠された陣地', sub: '地面に埋もれたトーチカと機関銃を沈黙させる', line() { return this.g.player.pos.z > 20 ? 20 : 12; }, boats: true, from: [2, 33], on() { DDay.prototype.flags.call(this); }, info() { return silent(this.nests); }, run(dt) { this.barrage(dt, by(this.g, 5, 3.6, 2.6), [-66, 66, 16, 58]); if (this.nests.every(q => q.off)) { this.score += 500; this.to(2); } } },
     { name: '壕を進め', sub: '塹壕を通って、奥の台地へ', mark: ['台地', -13, -34], line() { return this.g.player.pos.z - 1; }, boats: true, from: [8.5, 9.6], cleared: true, on() { const S = [...this.places(this.L.plan.trench[1]), ...this.places(this.L.plan.trench[2])].filter(p => p.z < -3); for (let i = 0; i < by(this.g, 3, 5, 6); i++) { const p = S.splice(Math.random() * S.length | 0, 1)[0]; if (p && p.distanceTo(this.g.player.pos) > 12) this.foe('jp', p, { face: rnd(-.5, .5) }); } }, info() { return `台地まで ${Math.round(hypot(this.g.player.pos.x + 13, this.g.player.pos.z + 34))}m`; }, run() { const P = this.g.player.pos; if (P.z < -29) { this.score += 300; this.to(3); } } },
-    { name: '反撃を防げ', sub: '台地を守り抜く', line: -30, boats: true, from: [-13, -31], cleared: true, info() { return `残敵 ${this.rest ?? ''}`; }, run(dt) { this.back(dt, by(this.g, 8, 12, 15)); } },
+    { name: '反撃を防げ', sub: '台地を守り抜く', rush: true, line: -30, boats: true, from: [-13, -31], cleared: true, info() { return `残敵 ${this.rest ?? ''}`; }, run(dt) { this.back(dt, by(this.g, 8, 12, 15)); } },
   ];
 }
 
@@ -152,8 +158,8 @@ export class Defence extends War {
   odds(m) { return m.ally ? .20 : .55; }
   /** boats keep landing men until the number of the stage is reached */
   wave(dt, k) {
-    const g = this.g, F = this.L.plan; if (this.wk !== k) { this.wk = k; this.toCome = this.size[k - 1]; this.cameT = k === 1 ? 0 : 2; } const E = this.alive(), n = E.length; this.left = this.toCome + n;
-    if (this.toCome > 0 && n < this.cap && (this.cameT -= dt) < 0) { this.cameT = k === 1 ? rnd(.1, .7) : rnd(.5, 2.2); const b = pick([...F.boats, [F.start, F.water]]), p = k === 3 ? this.far() : this.spot(b[0] + rnd(-2, 2), F.water - 3 - rnd(0, 4)); if (p) { this.toCome--; this.foe('us', p, { job: 'push', lane: k === 3 ? g.player.pos.x + rnd(-14, 14) : clamp(b[0] * .8 + rnd(-10, 10), -46, 46), rest: [1.5, 4.5] }); } }
+    const g = this.g, F = this.L.plan; if (this.wk !== k) { this.wk = k; this.toCome = this.size[k - 1]; this.cameT = k === 1 ? 0 : 2; } const E = this.alive(), n = E.length; this.stale = this.left === this.toCome + n ? (this.stale ?? 0) + dt : 0; this.left = this.toCome + n; if (k !== 2 && !this.toCome && !this.calm && (n < 3 || this.stale > 14)) this.flush(dt);
+    if (this.toCome > 0 && n < this.cap && (this.cameT -= dt) < 0) { this.cameT = k === 1 ? rnd(.1, .7) : rnd(.5, 2.2); const b = pick([...F.boats, [F.start, F.water]]), p = k === 3 ? this.far() || ((this.noT = (this.noT ?? 0) + 1) > 4 ? this.spot(g.player.pos.x + rnd(-20, 20), min(F.water - 8, g.player.pos.z + rnd(34, 44))) : null) : this.spot(b[0] + rnd(-2, 2), F.water - 3 - rnd(0, 4)); if (p) { this.noT = 0; this.toCome--; this.foe('us', p, { job: 'push', lane: k === 3 ? g.player.pos.x + rnd(-14, 14) : clamp(b[0] * .8 + rnd(-10, 10), -46, 46), rest: [1.5, 4.5] }); } }
     if (k === 2) for (const e of E) if (!e.in && e.pos.z < 13.5) { e.in = true; this.lost++; e.job = 'push'; if (this.lost < this.most) g.warn('塹壕に入られた', e.pos); } if (this.left === 0 || (k === 2 && this.lost >= this.most)) { this.score += 500; if (this.no === 3) this.win('持久', '守備隊は、なお地下にこもって戦い続けた'); else this.to(this.no + 1); }
   }
   /** those who follow come up out of sight */

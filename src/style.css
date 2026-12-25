@@ -115,3 +115,4 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline:2px so
 @media (max-height:560px) { #menu h1 { font-size:36px } #rank { margin-top:8px } #menu .note { margin-top:4px; font-size:12px } #menu .go { grid-column:auto } #menu #b-career { order:9; grid-column:1 / -1; min-height:40px; padding:6px 14px } }
 @media (max-height:560px) { #over h2 { font-size:26px } #over dl { font-size:15px; gap:0 22px; margin-top:6px } #over nav { margin-top:12px } }
 @media (max-height:560px) and (min-width:640px) { #over p { position:absolute; right:max(24px,6vw); top:44px; width:min(36vw,300px); margin:0; font-size:13px } }
+#h-mag:not(:empty) { font-weight:700 } #hud.real > .cross, #hud.real > .hit, #hud.real > .hp, #hud.real .cnt, #hud.real > .aid:not(.on) { display:none } #hud.real .meta { opacity:.85 } #hud.real { text-shadow:0 0 4px rgba(0,0,0,.75), 0 1px 10px rgba(0,0,0,.55) }

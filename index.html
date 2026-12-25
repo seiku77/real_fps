@@ -25,7 +25,7 @@
   <div id="h-pop" class="pop"></div>
   <div id="h-aid" class="aid" hidden><b>支援</b><span></span><p><i><i></i></i><i><i></i></i><i><i></i></i></p></div>
   <div class="hp"><i id="h-hp"></i></div>
-  <div class="gun"><div class="cnt"><b id="h-ammo"></b><span id="h-res"></span></div><div class="meta"><span id="h-wname"></span><span id="h-fmode"></span><span id="h-nade"></span></div></div>
+  <div class="gun"><div class="cnt"><b id="h-ammo"></b><span id="h-res"></span></div><div class="meta"><span id="h-mag"></span><span id="h-wname"></span><span id="h-fmode"></span><span id="h-nade"></span></div></div>
 </section>
 
 <main id="load" class="screen"><h1>第七廃工廠</h1><p>読み込んでいます</p><div id="bar"><i></i></div></main>
@@ -66,6 +66,7 @@
   <label>視点の感度<input type="range" min=".2" max="3" step=".05" data-set="sens"></label>
   <label>音量<input type="range" min="0" max="1" step=".05" data-set="vol"></label>
   <label>とどめの瞬間をゆっくり見せる<input type="checkbox" data-set="slowmo"></label>
+  <label>戦場：実戦ルール（照準と残弾の表示なし、出血、倒れたら次の兵士）<input type="checkbox" data-set="real"></label>
   <label>上下の視点を反転<input type="checkbox" data-set="invert"></label>
   <label>狙いを右クリックで切り替え<input type="checkbox" data-set="adsToggle"></label>
   <label>VR：弾倉交換とボルト操作を自動にする<input type="checkbox" data-set="vrAuto"></label>
@@ -86,6 +87,8 @@
   <dl><dt>突撃兵（赤い腕章）</dt><dd>散弾銃で走って来る。近づかれる前に倒す</dd><dt>盾兵</dt><dd>盾は弾を止める。足元や横を撃つか、爆発か、Kar98kやSVDなどの強い小銃を使う</dd><dt>重装兵</dt><dd>胴の装甲が厚い。頭か、爆発を狙う</dd><dt>RPG兵（黄色い腕章）</dt><dd>「RPG！」と出たら、物陰から離れて走る</dd><dt>ガスボンベ</dt><dd>白と赤のボンベは、撃つと少し後に爆発する</dd></dl>
   <h3>モードごとの操作</h3>
   <dl><dt>連戦</dt><dd>波を退けると強化のカードが3枚出る。1枚を撃つか、1・2・3キーで選ぶ</dd><dt>爆弾解除・拠点制圧</dt><dd>印の場所へ行く。爆弾は、そばで止まっていると解除が進む。拠点は、円の中に敵がいない間だけ確保が進む</dd><dt>夜のモード</dt><dd>F（VRはY、スマートフォンは「ライト」）で、どの銃でも灯りを点けられる。点けると遠くから見つかる</dd><dt>夜間潜入</dt><dd>屈んでゆっくり歩くと見つかりにくい。消音器は自動で付く</dd></dl>
+  <h3>戦場の実戦ルール</h3>
+  <dl><dt>T</dt><dd>弾倉を抜いて、残りの弾を手応えで確かめる（満タンの時は R でも確かめる）</dd><dt>出血</dt><dd>撃たれると血が流れ続ける。物陰で止まり、撃たずにいると自分で止血する。体力は自然には戻らない</dd><dt>制圧</dt><dd>近くを弾がかすめたり、砲弾が落ちたりすると、視野が狭くなり銃が揺れる。伏せて落ち着くのを待つ</dd><dt>次の兵士</dt><dd>倒れると、部隊の別の兵士として続ける。兵力が尽きると終わり</dd><dt>切り替え</dt><dd>設定の「実戦ルール」で、普通のルールに戻せる</dd></dl>
   <h3>FPVドローン</h3>
   <dl><dt>W / S</dt><dd>前進 / 後退。向いている方へ飛ぶ</dd><dt>A / D</dt><dd>左右に動く</dd><dt>マウス</dt><dd>機体の向き</dd><dt>Shift / 右クリック</dt><dd>全速力。速いほど撃たれにくい</dd><dt>Space / Ctrl</dt><dd>上昇 / 下降</dd><dt>左クリック</dt><dd>その場で起爆（物に当たれば自動で爆発する）</dd><dt>戦車</dt><dd>後ろが弱い。正面と網のある上面は2機以上かかる</dd><dt>妨害車</dt><dd>近くでは電波が乱れ、長くいると切れる。速く突っ込むか、先に破壊する</dd><dt>VR</dt><dd>左スティックで前後左右、右スティックで向き、右トリガーで加速、左トリガーで上昇、左グリップで下降、Aで起爆</dd><dt>スマートフォン</dt><dd>左で前後左右、右で向き、「加速」と「起爆」のボタン</dd></dl>
   <h3>谷のモードと長距離射場</h3>
