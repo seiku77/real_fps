@@ -80,9 +80,17 @@ function arm(e, k) {
 }
 
 /** one man. job: 'post' holds a place, 'push' goes forward from cover to cover, 'gun' serves a machine gun, 'ride' stands in the boat */
+/** the same shape with far fewer triangles, for men in the distance: points in one cell of a grid that face the same way become one */
+const thins = new WeakMap();
+function thin(g, c) {
+  let o = thins.get(g); if (o) return o; const P = g.attributes.position, N = g.attributes.normal, I = g.index, n = I ? I.count : P.count, cells = new Map(), rep = new Uint32Array(P.count), out = [];
+  for (let i = 0; i < P.count; i++) { const x = N.getX(i), y = N.getY(i), z = N.getZ(i), a = abs(x), b = abs(y), d = abs(z), f = a > b && a > d ? (x > 0 ? 0 : 1) : b > d ? (y > 0 ? 2 : 3) : z > 0 ? 4 : 5, k = [Math.floor(P.getX(i) / c), Math.floor(P.getY(i) / c), Math.floor(P.getZ(i) / c), f].join(); let r = cells.get(k); if (r === undefined) cells.set(k, r = i); rep[i] = r; }
+  for (let i = 0; i < n; i += 3) { const [a, b, d] = [0, 1, 2].map(j => rep[I ? I.getX(i + j) : i + j]); if (a !== b && b !== d && a !== d) out.push(a, b, d); }
+  o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(out); o.userData = g.userData; thins.set(g, o); return o;
+}
 export class Man extends Enemy {
   constructor(g, side, p, o = {}) {
-    super(g, p, DIFF[g.set.diff]); this.side = side; this.name = SIDES[side].name; this.ally = !!o.ally; Object.assign(this, { job: 'post', lane: p.x, face: 0, ...o }); dress(this, side); const r = Math.random(); arm(this, o.arm || SIDES[side].guns.find(q => r < q[1])[0]); if (this.job === 'gun') this.name = '機関銃手'; if (o.ally) { this.hp = o.hp || 100; } this.home = p.clone(); this.yaw = this.face; this.up = Math.random() < .5; this.tm = rnd(.5, 4); this.lift = 0; this.wait = 0; this.gy(this.pos); this.lt = 0; this.id = Math.random() * 4 | 0; this.think = rnd(0, .6); this.top = rnd(3.9, 4.7);
+    super(g, p, DIFF[g.set.diff]); this.side = side; this.name = SIDES[side].name; this.ally = !!o.ally; Object.assign(this, { job: 'post', lane: p.x, face: 0, ...o }); dress(this, side); const r = Math.random(); arm(this, o.arm || SIDES[side].guns.find(q => r < q[1])[0]); if (this.job === 'gun') this.name = '機関銃手'; if (o.ally) { this.hp = o.hp || 100; } this.home = p.clone(); this.yaw = this.face; this.up = Math.random() < .5; this.tm = rnd(.5, 4); this.lift = 0; this.wait = 0; this.gy(this.pos); this.fine = []; this.s.root.traverse(m => { const G = m.geometry; if (m.isMesh && (G.index?.count || G.attributes.position.count) > 1500) this.fine.push([m, G, thin(G, m.isSkinnedMesh ? .032 : .013), m.castShadow]); }); this.far = 0; this.ft = 0; this.lt = 0; this.id = Math.random() * 4 | 0; this.think = rnd(0, .6); this.top = rnd(3.9, 4.7);
   }
   gy(p) { p.y = Math.max(-.9, this.g.level.h(p.x, p.z)); return p; }
   hear() {} say() {} idle() {}
@@ -104,7 +112,10 @@ export class Man extends Enemy {
     if (!best && left > 3) best = L.cellPos(L.nearestFree(clamp(this.lane + rnd(-5, 5), -64, 64), this.pos.z + dir * min(left, rnd(7, 13)))); return best;
   }
   walk(p) { const L = this.g.level, C = L.craft; if (this.free && this.job === 'push' && this.pos.z > L.plan.water - 1.5) { const o = L.cellPos(L.nearestFree(C.at.x, L.plan.water - 4)); this.path = [V(C.at.x + rnd(-.5, .5), 0, C.at.z - 7), o, ...(L.path(o, p) || [])]; this.goal = p.clone(); this.stuck = 0; return true; } const a = L.nearestFree(this.pos.x, this.pos.z), b = L.nearestFree(p.x, p.z); this.path = L.line(a, b) ? [p.clone()] : L.path(this.pos, p) || []; this.goal = this.path.length ? p.clone() : null; this.stuck = 0; return !!this.goal; }
+  /** 0 near, 1 simplified, 2 also without a cast shadow (the soft one on the ground stays) */
+  detail(D) { const few = this.g.m?.few, a = few ? 13 : 32, k = D > (few ? 26 : 70) ? 2 : D > a ? 1 : D < a - 2 ? 0 : min(this.far, 1); if (k === this.far) return; this.far = k; for (const [m, g, t, s] of this.fine) { m.geometry = k ? t : g; m.castShadow = s && k < 2; } }
   update(dt) {
+    if ((this.ft -= dt) < 0) { this.ft = rnd(.2, .35); this.detail(this.pos.distanceTo(this.g.player.pos)); }
     if (this.dead) { super.update(dt); return; } const g = this.g, L = g.level, P = g.player, s = this.s, D = this.pos.distanceTo(P.pos); if ((this.lt -= dt) < 0) { this.lt = rnd(.25, .4); L.sampleAmb(t1.copy(this.pos).setY(this.pos.y + 1.1), s.amb.value); }
     this.tm -= dt; this.cool -= dt; this.supp = max(0, this.supp - dt * .4); if (this.job === 'ride') { s.crouch += ((this.low ?? .25) - s.crouch) * (1 - Math.exp(-dt * 3)); s.speed = 0; s.turn = 0; s.aim += -s.aim * dt * 4; this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; s.update(dt); return; }
     if ((this.think -= dt) < 0) { this.think = rnd(.35, .7); this.scan(); } if (this.tgt?.dead) this.tgt = null; let t = this.tgt, cr = 0, run = false, lift = 0; const td = t ? t.pos.distanceTo(this.pos) : 99, gun = this.job === 'gun';
