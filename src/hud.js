@@ -1,5 +1,6 @@
 // DOM heads-up display and menus.
 const $ = (s, r = document) => r.querySelector(s);
+import { fireMode } from './weapons.js';
 export const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export class Hud {
   constructor(game) { this.g = game; this.el = $('#hud'); this.c = {}; for (const k of ['ammo', 'res', 'wname', 'fmode', 'nade', 'hp', 'obj', 'sub', 'msg', 'hint', 'hit', 'cross', 'dirs', 'feed', 'scope']) this.c[k] = $('#h-' + k); this.last = {}; this.hitT = 0; this.dirs = []; }
@@ -10,7 +11,7 @@ export class Hud {
   feed(t) { const d = document.createElement('div'); d.textContent = t; this.c.feed.prepend(d); while (this.c.feed.children.length > 4) this.c.feed.lastChild.remove(); setTimeout(() => d.remove(), 3600); }
   hurtFrom(p) { const i = document.createElement('i'); this.c.dirs.append(i); this.dirs.push({ i, p: p.clone(), t: 1.4 }); if (this.dirs.length > 5) this.dirs.shift().i.remove(); }
   update(dt) {
-    const g = this.g, w = g.arms.cur, P = g.player; this.set('ammo', String(w.ammo)); this.set('res', String(w.reserve)); this.set('wname', w.d.name); this.set('fmode', w.auto ? '連射' : w.d.act === 'bolt' ? 'ボルト式' : '単射'); this.set('nade', '手榴弾 ' + g.arms.nades); this.c.ammo.classList.toggle('low', w.ammo <= w.d.cap * .25);
+    const g = this.g, w = g.arms.cur, P = g.player; this.set('ammo', String(w.ammo)); this.set('res', String(w.reserve)); this.set('wname', w.d.name); this.set('fmode', fireMode(w)); this.set('nade', '手榴弾 ' + g.arms.nades); this.c.ammo.classList.toggle('low', w.ammo <= w.d.cap * .25);
     const hp = Math.round(P.hp); if (this.last.hp !== hp) { this.last.hp = hp; this.c.hp.style.transform = `scaleX(${hp / 100})`; this.c.hp.parentNode.classList.toggle('low', hp < 40); }
     const sc = g.away && !P.dead && g.arms.ads > .5 && g.snipe.scoped(w); this.c.scope.hidden = !sc; if (g.input.touch && this.last.tb !== !!sc) { this.last.tb = !!sc; for (const [k, a, b] of [['swap', '武器', '倍率'], ['torch', 'ライト', '測距'], ['jump', '跳ぶ', '息止め']]) $('.tb-' + k).textContent = sc ? b : a; } if (sc) { const L = g.snipe.lines(w), k = L.join('|') + '|' + Math.round(g.snipe.air * 40); if (k !== this.last.sc) { this.last.sc = k; this.c.scope.innerHTML = L.filter(Boolean).map((t, i) => i ? `<span>${t}</span>` : `<b>${t}</b>`).join('') + `<i style="transform:scaleX(${g.snipe.air.toFixed(3)})"></i>`; } }
     if (g.away) { const [a, b] = g.snipe.status(); this.set('obj', a); this.set('sub', b); } else if (g.m) { const [a, b] = g.m.status(); this.set('obj', a); this.set('sub', b); } else { const r = g.range; this.set('obj', r.wait > 0 ? '準備' : fmt(r.time)); this.set('sub', `命中 ${r.hits}　得点 ${r.points}`); }

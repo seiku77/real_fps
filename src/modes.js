@@ -76,9 +76,9 @@ class Bombs extends Mode {
 }
 
 /** every weapon once, a new one after a few kills */
-const LADDER = ['rifle', 'thompson', 'mp40', 'type100', 'type99mg', 'garand', 'sniper', 'type99', 'kar98k', 'pistol', 'colt', 'nambu'];
+const LADDER = ['rifle', 'akm', 'mp5', 'm249', 'thompson', 'mp40', 'type100', 'type99mg', 'm870', 'sawn', 'garand', 'svd', 'sniper', 'type99', 'kar98k', 'm19', 'pistol', 'colt', 'nambu', 'rpg7'];
 class GunGame extends Mode {
-  begin() { this.i = 0; this.k = 0; this.need = by(this.g, 1, 2, 2); this.spT = 0; this.give(); const A = this.g.arms; A.cur.g.visible = false; A.cur = A.only; A.cur.g.visible = true; this.say('ガンゲーム', `${this.need}人倒すごとに武器が変わります。全${LADDER.length}種の使用時間を競います`, 5); this.radio(); }
+  begin() { this.i = 0; this.k = 0; this.need = by(this.g, 1, 1, 2); this.spT = 0; this.give(); const A = this.g.arms; A.cur.g.visible = false; A.cur = A.only; A.cur.g.visible = true; this.say('ガンゲーム', `${this.need}人倒すごとに武器が変わります。全${LADDER.length}種の使用時間を競います`, 5); this.radio(); }
   give() { const A = this.g.arms, w = A.w[LADDER[this.i]]; w.reset(); w.reserve = 999; A.only = w; }
   update(dt) {
     const g = this.g, A = g.arms; this.tidy(); if (A.cur !== A.only) { if (g.vr.on) g.vr.swap(A); else if (A.sw < 0) A.select(A.only); } A.only.reserve = Math.max(A.only.reserve, 200); const E = this.alive(); for (const e of E) if (!e.known) { e.known = g.player.pos.clone().add(V(rnd(-6, 6), 0, rnd(-6, 6))); e.knownT = g.time; }
@@ -133,7 +133,7 @@ export const MODES = [
   { key: 'ops', name: '作戦', at: 'yard', text: '敵部隊の6つの波を、すべて退ける', cls: Waves },
   { key: 'dom', name: '拠点制圧', at: 'yard', text: '3つの地点を同時に確保する。敵は取り返しに来る', cls: Control },
   { key: 'bomb', name: '爆弾解除', at: 'yard', text: '時間内に3個の爆弾を探し、守りながら解除する', cls: Bombs },
-  { key: 'gun', name: 'ガンゲーム', at: 'yard', text: '倒すたびに武器が変わる。12種すべてを使い切る', cls: GunGame },
+  { key: 'gun', name: 'ガンゲーム', at: 'yard', text: '倒すたびに武器が変わる。20種すべてを使い切る', cls: GunGame },
   { key: 'surv', name: 'サバイバル', at: 'yard', text: '終わりのない波。どこまで耐えられるか', cls: Survive },
   { key: 'real', name: '実戦', at: 'yard', text: '画面表示も自動回復もなし。互いに数発で倒れる', cls: Real },
   { key: 'stealth', name: '夜間潜入', at: 'night', text: '見張りの灯りを避け、指揮官だけを倒して戻る', cls: Stealth },

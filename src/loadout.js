@@ -16,8 +16,10 @@ const tone = (std, note, ...o) => [{ id: 'std', name: std, sw: '#6b3d1f', note }
 const WOOD = tone('くるみ', '油仕上げのくるみ材', { id: 'light', name: '明るい木', sw: '#a9713d', t: [1.75, 1.95, 2.0], note: '色の薄い木材' }, { id: 'dark', name: '黒ずんだ木', sw: '#33211a', t: [.42, .46, .56], note: '長く使い込まれ、油と手の汚れで黒ずんだ木' }, { id: 'red', name: '赤みの木', sw: '#7a2f18', t: [1.35, .85, .70], note: '赤褐色の合板' });
 const BAKE = tone('茶', '茶色のベークライト', { id: 'black', name: '黒', sw: '#1d1c1b', t: [.32, .75, 1.15], note: '黒いベークライト' }, { id: 'red', name: '赤茶', sw: '#7a2a1a', t: [2.1, 1.25, 1.1], note: '赤みの強いベークライト' });
 const SLING = m => ({ id: 'sling', name: '負い革', o: [{ id: 'none', name: 'なし', note: '軽い', m: [] }, { id: 'leather', name: '革', note: '構えた時に少し安定する', f: { rec: .95, ads: 1.04 }, m: [m] }] });
+const SHELL = { id: 'shell', name: '弾', o: [{ id: 'buck', name: '散弾', note: '9粒の大粒散弾。近いほど多く当たる' }, { id: 'slug', name: '一発弾', note: '大きな鉛の塊を1つ撃つ。散らばらず、遠くまで届く', f: { dmg: 6.2, rec: 1.06 }, pel: 1, cone: 0, drag: .0021, speed: 470 }] };
+const DOT = (y, z0, z1, m, sightY) => ({ id: 'dot', name: 'ドットサイト', note: '赤い点を合わせるだけで狙える。少し重い', f: { ads: 1.08 }, m: [m], sightY, vm: 40, lens: { kind: 0, y, z: z0, r: [.0156, .0156], c: .0156, glass: [0, y, z1, .0158, 0xb06a3a, .16] } });
 /** which weapons can be carried in each hand slot */
-export const PRI = ['rifle', 'sniper', 'garand', 'kar98k', 'thompson', 'mp40', 'type99', 'type100', 'type99mg'], SEC = ['pistol', 'colt', 'nambu'];
+export const PRI = ['rifle', 'akm', 'mp5', 'm870', 'm249', 'svd', 'sniper', 'rpg7', 'garand', 'kar98k', 'thompson', 'mp40', 'type99', 'type100', 'type99mg'], SEC = ['pistol', 'm19', 'sawn', 'colt', 'nambu'];
 export const L_VERT = frame([1, .02, -.22], [.06, 1, .10], [.001, -.066, -.226], -1);
 const L_ANGLE = frame([-.30, .92, .06], [-.62, -.12, -.78], [0, -.014, -.236], -1);
 export const SLOTS = {
@@ -89,6 +91,36 @@ export const SLOTS = {
     { id: 'bipod', name: '二脚', o: [{ id: 'fold', name: 'たたむ', note: '持ち歩く時の形', m: ['s_fold'] }, { id: 'open', name: '開く', note: '反動が減るが、取り回しは悪い', f: { rec: .86, ads: 1.1, spr: 1.08 }, m: ['s_open'] }] },
     { id: 'finish', name: '塗装', o: FINISH },
   ],
+  akm: [
+    { id: 'optic', name: '照準器', o: [{ id: 'iron', name: '照門と照星', note: '標準の装備', m: [] }, DOT(.064, -.070, -.018, 'a_dot', .064)] },
+    { id: 'mag', name: '弾倉', o: [{ id: '30', name: '30発', note: '標準の湾曲した弾倉', mag: 'a_mag', cap: 30 }, { id: '75', name: '75発ドラム', note: '大容量。重く、交換に時間がかかる', f: { rel: 1.35, ads: 1.18, rec: .94 }, mag: 'a_drum', cap: 75 }] },
+    { id: 'finish', name: '木部の色', o: WOOD },
+  ],
+  mp5: [
+    { id: 'optic', name: '照準器', o: [{ id: 'iron', name: '照門と照星', note: '標準の装備。丸い照門をのぞく', m: [] }, DOT(.076, -.070, -.018, 'u_dot', .076)] },
+    { id: 'muzzle', name: '銃口', o: [{ id: 'none', name: 'なし', note: '標準の装備', m: [] }, { id: 'supp', name: '消音器', note: '敵に気づかれにくい。銃が長く重くなる', f: { rec: .90, loud: .24, ads: 1.10, dmg: .95 }, m: ['u_supp'], bore: -.488, quiet: true, flash: 0 }] },
+    { id: 'mag', name: '弾倉', o: [{ id: '30', name: '30発', note: '標準の弾倉', mag: 'u_mag', cap: 30 }, { id: '15', name: '15発', note: '短く軽い。構えと交換が速い', f: { rel: .84, ads: .92 }, mag: 'u_mag15', cap: 15 }] },
+    { id: 'finish', name: '塗装', o: FINISH },
+  ],
+  m870: [
+    SHELL, { id: 'choke', name: '絞り', o: [{ id: 'open', name: 'なし', note: '散弾が広がりやすく、近距離向き' }, { id: 'full', name: '全絞り', note: '散弾がまとまり、少し遠くまで届く', f: { ads: 1.03 }, cone: .0095 }] },
+    { id: 'finish', name: '木部の色', o: WOOD },
+  ],
+  svd: [
+    { id: 'optic', name: '照準器', o: [
+      { id: 'scope', name: '4倍スコープ', note: '山形の印で狙う。下の印は遠くを撃つ時に使う', m: ['d_scope'], adsZ: -.172, adsFov: 62, sens: .32, vm: 40, lens: { kind: 2, y: .072, z: .0822, r: [.0150, .0150], c: .0150, fov: 6.3, glass: [0, .072, -.192, .0171, 0x5a2f86, .95] } },
+      { id: 'iron', name: '照門と照星', note: 'スコープを外した軽い形', f: { ads: .76, spr: .9 }, m: [] },
+    ] },
+    { id: 'finish', name: '木部の色', o: WOOD },
+  ],
+  m249: [
+    { id: 'mag', name: '弾薬', o: [{ id: '100', name: '100発の布袋', note: '軽い布の弾薬袋', mag: 'b_pouch', cap: 100 }, { id: '200', name: '200発の箱', note: '長く撃ち続けられるが、とても重い', f: { rel: 1.12, ads: 1.14, rec: .93 }, mag: 'b_box', cap: 200 }] },
+    { id: 'bipod', name: '二脚', o: [{ id: 'fold', name: 'たたむ', note: '持ち歩く時の形', m: ['b_fold'] }, { id: 'open', name: '開く', note: '先が重くなって反動が減るが、取り回しは悪い', f: { rec: .84, ads: 1.10, spr: 1.08 }, m: ['b_open'] }] },
+    { id: 'finish', name: '塗装', o: FINISH },
+  ],
+  rpg7: [{ id: 'finish', name: '木部の色', o: WOOD }],
+  m19: [{ id: 'finish', name: '握りの色', o: WOOD }],
+  sawn: [SHELL, { id: 'finish', name: '木部の色', o: WOOD }],
   garand: [
     { id: 'muzzle', name: '銃口', o: [{ id: 'none', name: 'なし', note: '標準の装備', m: [] }, { id: 'cone', name: '朝顔形の消炎器', note: '銃口の炎を隠す。先が重くなり、跳ね上がりも減る', f: { rec: .90, ads: 1.10 }, m: ['ga_fh'], bore: -.820, flash: .25 }] },
     SLING('ga_sling'), { id: 'finish', name: '銃床の色', o: WOOD },
@@ -133,11 +165,11 @@ export function clean(lo) { const r = STANDARD(); for (const k in SLOTS) for (co
 export function resolve(base, k, lo) {
   const f = { rec: 1, spr: 1, ads: 1, rel: 1, loud: 1, dmg: 1 }, d = { ...base, meshes: [...base.core], lens: null, flash: 1, quiet: false, light: false, laser: null, stockZ: 0, sens: .62, strip: base.strip ?? true, tint: null, finish: null, hand: base.set }, mags = [];
   for (const s of SLOTS[k]) {
-    const o = pick(s, lo[s.id]); for (const q in o.f || {}) f[q] *= o.f[q]; d.meshes.push(...(o.m || [])); for (const q of ['lens', 'flash', 'quiet', 'light', 'laser', 'stockZ', 'sens', 'hand', 'L', 'cap', 'strip', 'tip']) if (o[q] !== undefined) d[q] = q === 'lens' ? { ...o.lens } : o[q];
+    const o = pick(s, lo[s.id]); for (const q in o.f || {}) f[q] *= o.f[q]; d.meshes.push(...(o.m || [])); for (const q of ['lens', 'flash', 'quiet', 'light', 'laser', 'stockZ', 'sens', 'hand', 'L', 'cap', 'strip', 'tip', 'pel', 'cone', 'drag', 'speed']) if (o[q] !== undefined) d[q] = q === 'lens' ? { ...o.lens } : o[q];
     if (o.mag) mags.push(o.mag); if (o.bore) d.bore = V(0, 0, o.bore); if (s.id === 'finish') { d.finish = o.c || null; d.tint = o.t || null; }
     if (s.id === 'optic') { const y = o.sightY ?? o.lens?.y ?? -base.ads.y; d.ads = V(-(o.lens?.x || 0), -y, o.adsZ ?? base.ads.z); if (o.vm) d.vmFov = [base.vmFov[0], o.vm]; if (o.adsFov) d.fov = o.adsFov; d.zero = y / (base.long ? 60 : 30); }
   }
   d.magMesh = mags[0] || base.magMesh; d.f = f; d.kick = base.kick.map(x => x * f.rec); d.push = base.push * (.35 + .65 * f.rec); d.rot = base.rot * f.rec; d.spread = base.spread * f.spr; d.reload = base.reload * f.rel; d.adsT = (base.adsT || .20) * f.ads; d.dmg = base.dmg * f.dmg; d.loud = f.loud; return d;
 }
 /** 0..1 bars for the menus; longer is always better */
-export function stats(base, k, lo) { const d = resolve(base, k, lo), q = base.q, c = d.cap, f = Object.fromEntries(Object.entries(d.f).map(([n, v]) => [n, v * (q[n] || 1)])), b = (v, lo_, hi) => Math.min(1, Math.max(.04, (hi - v) / (hi - lo_))); return [['反動の小ささ', b(f.rec, .35, 1.35)], ['腰だめの精度', b(f.spr, .4, 1.3)], ['構える速さ', b(f.ads, .55, 1.75)], ['弾倉交換の速さ', b(f.rel, .7, 1.5)], ['静かさ', b(f.loud, .1, 1.45)], ['装弾数', c / (base.long ? 60 : 30), c + '発']]; }
+export function stats(base, k, lo) { const d = resolve(base, k, lo), q = base.q, c = d.cap, f = Object.fromEntries(Object.entries(d.f).map(([n, v]) => [n, v * (q[n] || 1)])), b = (v, lo_, hi) => Math.min(1, Math.max(.04, (hi - v) / (hi - lo_))); return [['威力', Math.min(1, d.dmg * (d.pel || 1) / 160)], ['反動の小ささ', b(f.rec, .35, 1.35)], ['腰だめの精度', b(f.spr, .4, 1.3)], ['構える速さ', b(f.ads, .55, 1.75)], ['弾倉交換の速さ', b(f.rel, .7, 1.5)], ['静かさ', b(f.loud, .1, 1.45)], ['装弾数', Math.min(1, c / (base.long ? 60 : 30)), c + '発']]; }

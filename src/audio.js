@@ -1,6 +1,6 @@
 // Positional audio: one sprite, HRTF panning, distance delay, occlusion, indoor reverb.
 import * as THREE from 'three';
-const LOUD = /^(rifle|pistol|far|boom|garand|kar|tommy|mp40|colt|arisaka|hyaku|keiki|nambu)\d*$/;
+const LOUD = /^(rifle|pistol|far|boom|garand|kar|tommy|mp40|colt|arisaka|hyaku|keiki|nambu|akm|mpv|buck|svd|saw|magnum|rpg)\d*$/;
 export class Audio {
   constructor() { this.ctx = null; this.vol = .8; }
   async load(A) { const [mp3, idx] = await Promise.all([A.bin('sfx.mp3'), A.json('sfx.json')]); this.raw = mp3; this.idx = idx; }

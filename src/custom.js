@@ -6,6 +6,14 @@ import { SLOTS, STANDARD, PRI, SEC, clean, pick, resolve, stats } from './loadou
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = s => document.querySelector(s), { clamp } = THREE.MathUtils, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const VIEW = { // pivot on the weapon (gun space) and distance for each group of parts
   rifle: { all: [0, .0, -.075, 1.22], optic: [0, .055, -.03, .62], muzzle: [0, 0, -.48, .66], grip: [0, -.03, -.24, .62], mag: [0, -.09, -.08, .74], rail: [0, .02, -.29, .60], stock: [0, -.02, .20, .72], finish: [0, .0, -.075, 1.12] },
+  akm: { all: [0, -.05, -.1, 1.22], optic: [0, .03, -.05, .70], mag: [0, -.10, -.09, .84], finish: [0, -.04, -.1, 1.22] },
+  mp5: { all: [0, -.04, -.0, 1.1], optic: [0, .03, -.05, .64], muzzle: [0, 0, -.32, .74], mag: [0, -.10, -.09, .78], finish: [0, -.04, 0, 1.05] },
+  m870: { all: [0, -.03, -.15, 1.22], shell: [0, -.02, -.08, .74], choke: [0, 0, -.58, .72], finish: [0, -.03, -.15, 1.22] },
+  svd: { all: [0, -.02, -.25, 1.3], optic: [0, .04, -.05, .72], finish: [0, -.02, -.25, 1.3] },
+  m249: { all: [0, -.05, -.18, 1.24], mag: [-.03, -.08, -.10, .90], bipod: [0, -.10, -.42, 1.0], finish: [0, -.05, -.18, 1.24] },
+  rpg7: { all: [0, -.02, 0, 1.3], finish: [0, -.03, 0, 1.3] },
+  m19: { all: [0, -.045, -.02, .56], finish: [0, -.05, .02, .50] },
+  sawn: { all: [0, -.045, -.10, .72], shell: [0, -.01, -.03, .56], finish: [0, -.05, -.06, .70] },
   garand: { all: [0, 0, -.2, 1.22], muzzle: [0, 0, -.70, .66], sling: [0, -.05, -.05, 1.2], finish: [0, 0, -.2, 1.22] },
   sniper: { all: [0, 0, -.3, 1.45], optic: [0, .05, -.06, .70], muzzle: [0, 0, -.88, .80], bipod: [0, -.05, -.42, .95], finish: [0, 0, -.3, 1.45] },
   kar98k: { all: [0, 0, -.2, 1.22], optic: [0, .03, -.08, .72], sling: [0, -.04, -.05, 1.2], finish: [0, 0, -.2, 1.22] },
@@ -40,9 +48,7 @@ export class Custom {
   focus(s) { this.slot = VIEW[this.k][s] ? s : 'all'; this.idle = 0; }
   /** carry this weapon and show its parts */
   equip(k) { const L = clean(this.lo); L[PRI.includes(k) ? 'pri' : 'sec'] = k; this.g.set.loadout = L; this.k = k; this.focus('all'); this.apply(); this.click(); }
-  /** VR: first press shows the weapon in that hand slot, further presses step through the list */
-  cycle(slot) { const list = slot === 'pri' ? PRI : SEC, c = this.lo[slot]; this.equip(this.k === c ? list[(list.indexOf(c) + 1) % list.length] : c); }
-  choose(s, o) { const L = clean(this.lo); L[this.k][s] = o; this.g.set.loadout = L; this.focus(s); this.apply(); this.g.audio.play({ mag: 'magin', finish: 'cloth*' }[s] || 'boltrel', { gain: .45 }); }
+  choose(s, o) { const L = clean(this.lo); L[this.k][s] = o; this.g.set.loadout = L; this.focus(s); this.apply(); this.g.audio.play({ mag: 'magin', finish: 'cloth*', shell: 'shellin' }[s] || 'boltrel', { gain: .45 }); }
   /** VR: step to the next option */
   next(s) { const S = SLOTS[this.k].find(x => x.id === s), i = S.o.findIndex(o => o.id === this.lo[this.k][s]); this.choose(s, S.o[(i + 1) % S.o.length].id); }
   apply() { this.g.save(); this.g.arms.setLoadout(this.lo); this.refresh(); }
