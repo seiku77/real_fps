@@ -18,7 +18,7 @@ export class Input {
   unlock() { this.fire = false; this.ads = false; this.free = false; this.k.clear(); if (document.pointerLockElement) document.exitPointerLock(); }
   /** radians of view rotation + movement for this frame */
   read(dt) {
-    const k = this.k, G = this.g, s = G.set.sens * .0022 * (this.ads ? G.arms.cur.d.sens : 1), a = c => +k.has(c); let dx = this.dx * s, dy = this.dy * s * (G.set.invert ? -1 : 1); this.dx = this.dy = 0;
+    const k = this.k, G = this.g, s = G.set.sens * .0022 * (this.ads && !G.m?.pilot ? G.arms.cur.d.sens : 1), a = c => +k.has(c); let dx = this.dx * s, dy = this.dy * s * (G.set.invert ? -1 : 1); this.dx = this.dy = 0;
     if (this.free && !this.touch) { const e = (v) => v < .06 ? (v - .06) / .06 : v > .94 ? (v - .94) / .06 : 0; dx += e(this.mx) * dt * 2.6; dy += e(this.my) * dt * 1.6; }
     let mx = a('KeyD') + a('ArrowRight') - a('KeyA') - a('ArrowLeft'), mz = a('KeyW') + a('ArrowUp') - a('KeyS') - a('ArrowDown'); if (this.touch) { mx = this.tx; mz = this.ty; }
     if (this.edge.has('KeyC')) this.crouchT = !this.crouchT; if (this.edge.has('ShiftLeft') || this.tSprint) this.crouchT = false;

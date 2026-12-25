@@ -125,6 +125,12 @@ export const ambUniform = () => ({ value: Array.from({ length: 6 }, () => new TH
 
 // ---------------------------------------------------------------- post
 const FS = (body, uniforms, defines = {}) => new THREE.ShaderMaterial({ uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 vUv;\n' + body });
+/** the look of a cheap analogue camera. sig: 0 clean .. 1 nothing but snow */
+export const VIDEO = /* glsl */`
+  float vh(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+  vec2 videoUv(vec2 uv,float sig,float t){ vec2 q=uv-.5; uv=.5+q*(.86+.28*dot(q,q)); float n=vh(vec2(floor(uv.y*260.),floor(t*30.))), b=floor(uv.y*13.+t*3.); uv.x+=(n-.5)*.012*sig+step(1.-.45*sig*sig,vh(vec2(b,floor(t*13.))))*(vh(vec2(b,floor(t*17.)))-.5)*.30*sig; return uv; }
+  vec3 video(vec3 c,vec2 v,float sig,float t){ float L=dot(c,vec3(.30,.59,.11)); c=mix(vec3(L),c,.80-sig*.75); c=clamp((c-.5)*1.10+.505,0.,1.); vec2 k=floor(v*vec2(620.,460.)); float g=vh(k+floor(t*30.)*7.13), l=vh(vec2(floor(v.y*150.),floor(t*30.)));
+    c+=(g-.5)*(.045+sig*.30); float a=smoothstep(1.02-sig*.95,1.12-sig*.60,g*.55+l*.45); c=mix(c,vec3(.25+.75*vh(k*.5+t)),a); c=mix(c,vec3(g*.62+.05),smoothstep(.90,1.,sig)); c*=.95+.05*sin(v.y*460.*3.14159); return c*(1.+.05*smoothstep(.06,0.,abs(fract(v.y+t*.21)-.5))); }`;
 export class Gfx {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
@@ -156,7 +162,7 @@ export class Gfx {
         float n=texture2D(tNoise, q.xz*.045+vec2(time*.006,q.y*.07)).r; float den=.0060*exp(-max(q.y,0.)*.10)*(.35+1.5*smoothstep(.3,.75,n)); acc+=lit*den*tr; tr*=exp(-den*st); }
        float mu=dot(dir,sunDir), g=.62; float ph=(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5)*.0796; gl_FragColor=vec4(uBeam*acc*st*(ph*4.2+.10),occ(d,j)); }`, { ...u({ px: px(), foc: px(), nf: px(), tDepth: null, iVP: new THREE.Matrix4(), cam: new THREE.Vector3(), time: 0 }), tSun: G.tSunDepth, uBeam: G.uBeam, sunMat: G.uSunMat, sunDir: G.uSunDir, tNoise: G.tNoise }, { STEPS: 22 });
     this.mBlur = FS(/* glsl */`uniform sampler2D t; uniform highp sampler2D tDepth; uniform vec2 px; void main(){ float d0=1./(1.0002-texture2D(tDepth,vUv).r); vec4 c=vec4(0); float w=0.; for(int x=-2;x<=2;x++) for(int y=-2;y<=2;y++){ vec2 uv=vUv+vec2(x,y)*px; float d=1./(1.0002-texture2D(tDepth,uv).r); float k=exp(-abs(d-d0)/d0*9.); c+=texture2D(t,uv)*k; w+=k; } gl_FragColor=c/w; }`, u({ t: null, tDepth: null, px: px() }));
-    this.mOut = FS(/* glsl */`uniform sampler2D tScene,tBloom,tVol; uniform highp sampler2D tDepth; uniform vec2 px; uniform sampler2D tSky, tNoise; uniform mat4 iVP, VP; uniform vec3 cam; uniform vec2 nf; uniform float expo,hurt,ads,dead,time,vol,aspect,flash,ssr,lift,dof; uniform vec3 lens, uDay;
+    this.mOut = FS(/* glsl */`uniform sampler2D tScene,tBloom,tVol; uniform highp sampler2D tDepth; uniform vec2 px; uniform sampler2D tSky, tNoise; uniform mat4 iVP, VP; uniform vec3 cam; uniform vec2 nf; uniform float expo,hurt,ads,dead,time,vol,aspect,flash,ssr,lift,dof; uniform vec3 lens, uDay; uniform vec2 fpv; ${VIDEO}
       float lz(float d){ return nf.x*nf.y/(nf.y-d*(nf.y-nf.x)); }
       vec3 sky(vec3 n){ vec2 uv=vec2(atan(n.z,n.x)*.15915494+.5, acos(clamp(n.y,-1.,1.))*.31830989/.5625); vec3 c=textureGrad(tSky,vec2(uv.x,min(uv.y,.999)),vec2(0.),vec2(0.)).rgb; float L=dot(c,vec3(.33)); return mix(c*(.72+1.5*L*L), vec3(.36,.41,.47)*.95, exp(-max(n.y,0.)*9.)*.42)*uDay; }
       vec3 mirror(vec3 col, vec2 uv, float wet){ float d=texture2D(tDepth,uv).r; if(d<.045) return col; vec4 p=iVP*vec4(uv*2.-1.,d*2.-1.,1.); vec3 P=p.xyz/p.w, V=normalize(P-cam);
@@ -165,7 +171,7 @@ export class Gfx {
        float F=.02+.98*pow(1.-max(dot(-V,N),0.),5.); return col*(1.-F*wet)+h*F*wet; }
       vec3 aces(vec3 v){ const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777), b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); v=a*v; v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081); return clamp(b*v,0.,1.); }
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-      void main(){ vec2 c=vUv-.5; float r2=dot(c*vec2(aspect,1.),c*vec2(aspect,1.)); vec2 uv=vUv;
+      void main(){ vec2 c=vUv-.5; float r2=dot(c*vec2(aspect,1.),c*vec2(aspect,1.)); vec2 uv=fpv.x>.5?videoUv(vUv,fpv.y,time):vUv;
        float ca=(.0008+hurt*.004)*r2*2.; vec3 col; vec4 m4=texture2D(tScene,uv); vec3 m=m4.rgb; col=vec3(texture2D(tScene,uv-c*ca).r, m.g, texture2D(tScene,uv+c*ca).b);
        vec3 n=(texture2D(tScene,uv+vec2(px.x,0.)).rgb+texture2D(tScene,uv-vec2(px.x,0.)).rgb+texture2D(tScene,uv+vec2(0.,px.y)).rgb+texture2D(tScene,uv-vec2(0.,px.y)).rgb)*.25;
        vec3 sh=(m-n)*.30; col=max(col+clamp(sh,-.12*col-.01,.12*col+.01),0.);
@@ -177,7 +183,7 @@ export class Gfx {
        float L=dot(col,vec3(.2126,.7152,.0722)); col=mix(col,vec3(L),clamp(hurt*.55+dead*.85,0.,1.)); col*=1.+lift*2.2*exp(-L*7.); col=max(mix(vec3(L)*(1.+lift*2.2*exp(-L*7.)),col,1.05)-.004,0.);
        col=aces(col*1.0); col=pow(col,vec3(1./2.2)); col=mix(col,col*col*(3.-2.*col),.36); col*=mix(vec3(1.02,1.,.965),vec3(.975,1.0,1.03),1.-col);
        col=mix(col,vec3(.32,.012,.008),smoothstep(.12,.62,r2)*hurt*.7); col*=1.-dead*.55;
-       col+=(h(uv*917.+fract(time)*31.)-.5)*(.017-.009*min(L,1.)); gl_FragColor=vec4(col,1.); }`, u({ tScene: null, tBloom: null, tVol: null, tDepth: null, px: px(), expo: 1, lift: 0, dof: 0, lens: new THREE.Vector3(), hurt: 0, ads: 0, dead: 0, time: 0, vol: 1, nf: px(), iVP: new THREE.Matrix4(), VP: new THREE.Matrix4(), cam: new THREE.Vector3(), ssr: 0, tSky: null, aspect: 1, flash: 0 })); this.mOut.uniforms.tNoise = G.tNoise; this.mOut.uniforms.uDay = G.uDay;
+       if(fpv.x>1.5) col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,.25)*vec3(.96,1.,.97); if(fpv.x>.5) col=video(col,vUv,fpv.y,time); col+=(h(uv*917.+fract(time)*31.)-.5)*(.017-.009*min(L,1.)); gl_FragColor=vec4(col,1.); }`, u({ fpv: px(), tScene: null, tBloom: null, tVol: null, tDepth: null, px: px(), expo: 1, lift: 0, dof: 0, lens: new THREE.Vector3(), hurt: 0, ads: 0, dead: 0, time: 0, vol: 1, nf: px(), iVP: new THREE.Matrix4(), VP: new THREE.Matrix4(), cam: new THREE.Vector3(), ssr: 0, tSky: null, aspect: 1, flash: 0 })); this.mOut.uniforms.tNoise = G.tNoise; this.mOut.uniforms.uDay = G.uDay;
   }
   setQuality(q) { this.quality = q; this.volumetric = q > 0; this.ssr = q > 0; { const n = [320, 512, 768][q]; this.scope.rt.setSize(n, n); } this.sun.shadow.mapSize.setScalar(q > 1 ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.maxRatio = [.8, 1, 2][q]; this.resize(); }
   resize() {
@@ -204,7 +210,7 @@ export class Gfx {
   setDepth(near, far) { const c = this.camera; this.farPlane = far; c.near = this.renderer.xr.isPresenting ? .03 : near; c.far = far; c.updateProjectionMatrix(); }
   scopePass() {
     const r = this.renderer, S = this.scope, xr = r.xr.enabled, tm = r.toneMapping, rt = r.getRenderTarget(), au = r.shadowMap.autoUpdate, vis = S.hide?.map(o => o.visible); S.hide?.forEach(o => { o.visible = false; }); G.uSSR.value = 0;
-    r.xr.enabled = false; r.toneMapping = THREE.NoToneMapping; r.shadowMap.autoUpdate = false; r.setRenderTarget(S.rt); r.clear(); r.render(this.scene, S.cam); r.setRenderTarget(rt); r.xr.enabled = xr; r.toneMapping = tm; r.shadowMap.autoUpdate = au; S.hide?.forEach((o, i) => { o.visible = vis[i]; });
+    r.xr.enabled = false; r.toneMapping = THREE.NoToneMapping; r.shadowMap.autoUpdate = !!S.shadow; r.setRenderTarget(S.rt); r.clear(); r.render(this.scene, S.cam); r.setRenderTarget(rt); r.xr.enabled = xr; r.toneMapping = tm; r.shadowMap.autoUpdate = au; S.hide?.forEach((o, i) => { o.visible = vis[i]; });
   }
   render(dt, t) {
     const r = this.renderer, cam = this.camera; G.uTime.value = t; r.info.reset(); { const S = this.scope; if (!S.on) S.skip = true; else if (S.half && !S.skip) S.skip = true; else { S.skip = false; this.scopePass(); } } const ssr = this.ssr && !this.ssrOff; G.uSSR.value = ssr && !r.xr.isPresenting ? 1 : 0;
