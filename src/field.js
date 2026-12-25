@@ -13,7 +13,7 @@ export const PLAIN = m => s => { s.fragmentShader = sub(s.fragmentShader, 'diffu
 const LEAF = s => { s.fragmentShader = sub(s.fragmentShader, '#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal; float faceDirection = 1.;'); };
 
 export class Field {
-  low = .80; roofK = .2;
+  low = .80; roofK = .2; posts = [];
   floorY(x, z) { return this.h(x, z); }
   /** ground height */
   h(x, z) { const y = -z, { n, step, x0, y0 } = this.meta; let f = (x - x0) / step, g = (y - y0) / step; if (f < 0 || g < 0 || f >= n - 1 || g >= n - 1) return this.hFar(x, y); const i = f | 0, j = g | 0; f -= i; g -= j; const H = this.H, k = j * n + i; return (H[k] * (1 - f) + H[k + 1] * f) * (1 - g) + (H[k + n] * (1 - f) + H[k + n + 1] * f) * g; }

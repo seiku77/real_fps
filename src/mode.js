@@ -69,7 +69,7 @@ export class Waves extends Mode {
     if (g.queue > 0 && n < this.cap(g.wave) && (this.spT -= dt) <= 0 && this.make(g.wave)) { g.queue--; this.spT = rnd(.15, .5); } this.tidy();
   }
   /** the last man of a wave falls slowly */
-  killed() { if (this.g.remaining() === 0) this.g.linger(); }
+  killed() { if (this.g.wave > 0 && this.g.remaining() === 0) this.g.linger(); }
   supply(w) { this.g.resupply(); this.say(`第${w}波を撃退`, '弾薬を補給しました。次の接近に備えてください', 4.5); }
   status() { const g = this.g; return [g.wave ? `第${g.wave}波${this.last < 99 ? ` / ${this.last}` : ''}` : '接敵準備', g.wave ? `残敵 ${g.remaining()}` : '']; }
   result(win, acc) { const g = this.g, s = g.stats; return { title: win ? '制圧完了' : '戦死', score: s.kills * 100 + s.heads * 50 + (win ? 1000 : 0), rows: [['到達', `第${g.wave}波`], ...common(g, acc)] }; }
