@@ -95,8 +95,11 @@ export class Level {
   collide(p, r, h, vel) {
     let ground = false; const seg = _seg; seg.start.set(p.x, p.y + r, p.z); seg.end.set(p.x, p.y + h - r, p.z); const x0 = p.x, y0 = p.y, z0 = p.z; _box.makeEmpty(); _box.expandByPoint(seg.start); _box.expandByPoint(seg.end); _box.min.addScalar(-r); _box.max.addScalar(r);
     this.bvh.shapecast({ intersectsBounds: b => b.intersectsBox(_box), intersectsTriangle: t => { const d = t.closestPointToSegment(seg, _p1, _p2); if (d < r) { const dep = r - d, n = _p2.sub(_p1); if (n.lengthSq() < 1e-10) return; n.normalize(); if (n.y > .55) { ground = true; } else if (n.y > .05 && n.y < .55) { n.y = 0; n.normalize(); } seg.start.addScaledVector(n, dep); seg.end.addScaledVector(n, dep); if (vel) { const v = vel.dot(n); if (v < 0) vel.addScaledVector(n, -v); } } } });
-    p.set(seg.start.x, seg.start.y - r, seg.start.z); if (p.y < 0) { p.y = 0; ground = true; } p.x = Math.min(Math.max(p.x, -HALF + .4), HALF - .4); p.z = Math.min(Math.max(p.z, -HALF + .4), HALF - .4); return ground;
+    p.set(seg.start.x, seg.start.y - r, seg.start.z); return this.floor(p, ground);
   }
+  floorY() { return 0; }
+  /** nobody leaves the ground plane or the fenced yard */
+  floor(p, ground) { if (p.y < 0) { p.y = 0; ground = true; } p.x = Math.min(Math.max(p.x, -HALF + .4), HALF - .4); p.z = Math.min(Math.max(p.z, -HALF + .4), HALF - .4); return ground; }
   buildNav() {
     const N = this.navN = 136, s = this.navS = .5; const g = this.nav = new Uint8Array(N * N), box = new THREE.Box3(); const bv = this.bvh;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = -HALF + (i + .5) * s, z = -HALF + (j + .5) * s; box.min.set(x - .42, .3, z - .42); box.max.set(x + .42, 1.75, z + .42); g[j * N + i] = bv.intersectsBox(box, _id) ? 0 : 1; }

@@ -7,6 +7,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = s => document
 const VIEW = { // pivot on the weapon (gun space) and distance for each group of parts
   rifle: { all: [0, .0, -.075, 1.22], optic: [0, .055, -.03, .62], muzzle: [0, 0, -.48, .66], grip: [0, -.03, -.24, .62], mag: [0, -.09, -.08, .74], rail: [0, .02, -.29, .60], stock: [0, -.02, .20, .72], finish: [0, .0, -.075, 1.12] },
   garand: { all: [0, 0, -.2, 1.22], muzzle: [0, 0, -.70, .66], sling: [0, -.05, -.05, 1.2], finish: [0, 0, -.2, 1.22] },
+  sniper: { all: [0, 0, -.3, 1.45], optic: [0, .05, -.06, .70], muzzle: [0, 0, -.88, .80], bipod: [0, -.05, -.42, .95], finish: [0, 0, -.3, 1.45] },
   kar98k: { all: [0, 0, -.2, 1.22], optic: [0, .03, -.08, .72], sling: [0, -.04, -.05, 1.2], finish: [0, 0, -.2, 1.22] },
   thompson: { all: [0, -.03, -.06, 1.22], mag: [0, -.10, -.08, .80], finish: [0, -.03, -.06, 1.16] },
   mp40: { all: [0, -.05, -.06, 1.22], stock: [0, -.05, .14, .90], finish: [0, -.05, -.02, .84] },

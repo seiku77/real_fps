@@ -10,7 +10,7 @@ export class Player {
   reset() {
     this.pos.copy(SPAWN.pos); this.vel.set(0, 0, 0); this.yaw = SPAWN.yaw; this.pitch = 0; this.hp = 100; this.dead = false; this.deadT = 0; this.ground = true;
     this.crouch = 0; this.crouched = false; this.wantCrouch = false; this.lean = 0; this.speed = 0; this.sprint = false; this.stamina = 1; this.lastHit = -99;
-    this.recP = this.recY = this.recVP = this.recVY = 0; this.shake = 0; this.supp = 0; this.fall = 0; this.stepD = 0; this.landK = 0; this.dx = this.dy = 0; this.beat = 0; this.head.copy(this.pos).setY(1.66);
+    this.recP = this.recY = this.recVP = this.recVY = 0; this.shake = 0; this.supp = 0; this.fall = 0; this.stepD = 0; this.landK = 0; this.dx = this.dy = 0; this.beat = 0; this.sway = 1; this.head.copy(this.pos).setY(this.pos.y + 1.66);
   }
   chest(o) { return o.set(lerp(this.pos.x, this.head.x, .6), this.pos.y + (this.head.y - this.pos.y) * .76, lerp(this.pos.z, this.head.z, .6)); }
   suppress(k) { this.supp = Math.min(1, this.supp + k * .35); this.shake = Math.min(1, this.shake + k * .22); }
@@ -49,9 +49,9 @@ export class Player {
   step(g) { const L = this.g.level, h = L.ray(t1.copy(this.pos).setY(this.pos.y + .3), t2.set(0, -1, 0), .6), k = h && h.surf === 'metal' ? 'metalstep*' : h && (h.surf === 'dirt') ? 'soft*' : 'grit*'; this.g.audio.play(k, { gain: g * .75, vary: .09 }); if (Math.random() < .5) this.g.audio.play('cloth*', { gain: g * .22 }); if (g > .5) for (const e of this.g.enemies) if (!e.dead && e.pos.distanceTo(this.pos) < 15 * g) e.hear(this.pos, 2.5); }
   place(dt) {
     const cam = this.g.gfx.camera, t = this.g.time, s = Math.sin(this.yaw), c = Math.cos(this.yaw), w = this.g.arms.bobT * 2.1, m = clamp(this.speed / 3.5, 0, 1.3) * (this.ground ? 1 : 0) * (1 - this.g.arms.ads * .6);
-    const eye = lerp(1.66, 1.08, this.crouch) - this.landK * .16 - Math.abs(Math.cos(w)) * .026 * m, lx = this.lean * .36 + Math.sin(w) * .012 * m;
+    const eye = lerp(1.66, this.g.level.low ?? 1.08, this.crouch) - this.landK * .16 - Math.abs(Math.cos(w)) * .026 * m, lx = this.lean * .36 + Math.sin(w) * .012 * m;
     this.head.set(this.pos.x + c * lx, this.pos.y + eye - Math.abs(this.lean) * .07, this.pos.z - s * lx); this.head.x -= s * .06; this.head.z -= c * .06;
-    const sh = this.shake * this.shake, j = f => Math.sin(t * f) * Math.cos(t * f * .73 + 1.3); cam.position.copy(this.head); cam.rotation.set(clamp(this.pitch + this.recP + sh * .016 * j(71) + Math.sin(t * .8) * .0011, -1.55, 1.55), this.yaw + this.recY + sh * .014 * j(63) + Math.sin(t * .53) * .0009, -this.lean * .14 + sh * .022 * j(57) + Math.sin(w) * .0026 * m); cam.updateMatrixWorld();
+    const sh = this.shake * this.shake, j = f => Math.sin(t * f) * Math.cos(t * f * .73 + 1.3); cam.position.copy(this.head); cam.rotation.set(clamp(this.pitch + this.recP + sh * .016 * j(71) + Math.sin(t * .8) * .0011 * this.sway, -1.55, 1.55), this.yaw + this.recY + sh * .014 * j(63) + Math.sin(t * .53) * .0009 * this.sway, -this.lean * .14 + sh * .022 * j(57) + Math.sin(w) * .0026 * m); cam.updateMatrixWorld();
   }
   deathCam(dt) { const cam = this.g.gfx.camera, k = 1 - Math.exp(-this.deadT * 3.2), y = this.pos.y + lerp(this.head.y - this.pos.y, .22, Math.min(1, k * 1.02)); cam.position.set(this.head.x, y, this.head.z); cam.rotation.set(lerp(this.pitch, .15, k), this.yaw, 1.25 * k); cam.updateMatrixWorld(); }
 }

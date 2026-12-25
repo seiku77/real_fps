@@ -12,7 +12,7 @@ export class Look {
   enter() { G.uFog.value = 1.35; this.shafts.visible = true; this.setTier(2); this.t = this.n = 0; this.cool = 6; }
   leave() { G.uFog.value = 1; G.uProbe.value = 0; this.shafts.visible = false; }
   /** 2: everything, 1: no light shafts and stronger foveation, 0: no puddle pictures either */
-  setTier(k) { this.tier = k; this.gfx.renderer.xr.setFoveation([1, 1, .6][k]); this.shafts.visible = k > 1; G.uProbe.value = k > 0 && this.ready ? 1 : 0; }
+  setTier(k) { this.tier = k; this.gfx.renderer.xr.setFoveation([1, 1, .6][k]); this.shafts.visible = k > 1 && !this.away; G.uProbe.value = k > 0 && this.ready ? 1 : 0; }
   /** the surroundings seen from the next large puddle (one per frame, so that entering VR does not freeze), with the distance in alpha so that reflections can be traced to the right place */
   capture() {
     const r = this.gfx.renderer, sc = this.gfx.scene, L = this.level, skip = new Set([...L.grass, ...(L.scatter || [])]), hid = sc.children.filter(o => o.visible && !o.isLight && (skip.has(o) || !this.nodes.includes(o))), au = r.shadowMap.autoUpdate, ssr = G.uSSR.value, k = this.cubes.length, [x, z] = PUDDLES[k]; hid.forEach(o => { o.visible = false; });
@@ -22,7 +22,7 @@ export class Look {
   get ready() { return this.cubes.length === PUDDLES.length; }
   near(p) { if (!this.ready) return; const [a, b] = this.cubes.map(c => [c, (c.at.x - p.x) ** 2 + (c.at.z - p.z) ** 2]).sort((a, b) => a[1] - b[1]); G.tPr0.value = a[0].t; G.uPr0.value.copy(a[0].at); G.tPr1.value = b[0].t; G.uPr1.value.copy(b[0].at); }
   /** headset only: gives up detail when frames are late */
-  pace(dt, target) { if (!this.ready) { this.capture(); return; } if ((this.cool -= dt) > 0) return; this.t += dt; if (++this.n < 180) return; const late = this.t / this.n > 1.22 / target; this.t = this.n = 0; if (late && this.tier > 0) { this.setTier(this.tier - 1); this.cool = 3; } }
+  pace(dt, target) { if (!this.ready) { if (!this.away) this.capture(); return; } if ((this.cool -= dt) > 0) return; this.t += dt; if (++this.n < 180) return; const late = this.t / this.n > 1.22 / target; this.t = this.n = 0; if (late && this.tier > 0) { this.setTier(this.tier - 1); this.cool = 3; } }
 
   // ---------------------------------------------------------------- sun shafts
   /** Follows sun rays into the hall and joins them into beams: boxes along the sun direction. The shader integrates the exact length of the view ray inside each beam. */
