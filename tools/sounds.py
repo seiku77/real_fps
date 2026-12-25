@@ -112,6 +112,11 @@ S['breako'] = (nrm(seq(.45, [(0, click(1500, .006, .1, 4), 1), (.05, bp(N(.10), 
 S['breaks'] = (nrm(seq(.4, [(0, bp(N(.08), 900, 3600) * ex(.08, .03, .015), .3), (.07, click(1050, .010, .14, 9), 1.6), (.076, ring([1250, 2150, 3400], [.06, .04, .03], .25), .4), (.09, click(2700, .004), .5)])), .9)
 S['coverup'] = (nrm(seq(.45, [(0, click(2200, .005), .9), (.05, ring([720, 1290, 2140], [.05, .04, .03], .25), .4), (.17, click(1100, .009, .12, 5), 1)])), .7)
 S['coverdn'] = (nrm(seq(.4, [(.03, click(1000, .010, .14, 8), 1.5), (.034, ring([690, 1240, 2080, 3300], [.07, .05, .04, .02], .3), .5), (.06, click(2400, .004), .6)])), .85)
+# ---- support, gas cylinders, rewards
+R = np.random.default_rng(300); t = T(1.25); f = 2300 * np.exp(-t * .95); x = np.sin(2 * np.pi * np.cumsum(f * (1 + .006 * np.sin(2 * np.pi * 31 * t))) / SR) * .5 + bp(N(1.25), 700, 3200) * .55; S['incoming'] = (nrm(x * np.clip(t / 1.05, 0, 1) ** 1.8 * np.clip((1.25 - t) / .12, 0, 1)), .85)
+t = T(.9); S['gas'] = (nrm(bp(N(.9), 1800, 9000) * np.clip(t / .02, 0, 1) * np.exp(-t * 1.2) + lp(N(.9), 500) * 1.6 * np.exp(-t * 3)), .7)
+def bell(f, d, g=1): t = T(d); return g * sum(a * np.sin(2 * np.pi * f * k * t) * np.exp(-t / (d * q)) for k, a, q in ((1, 1, .30), (2, .42, .18), (3.01, .20, .10), (4.2, .08, .06)))
+S['chime'] = (nrm(seq(1.1, [(0, bell(659, .9), .8), (.10, bell(988, .9), 1)])), .42); S['perk'] = (nrm(seq(1.2, [(0, bell(392, .9), 1), (.07, bell(587, .9), .9), (.14, bell(784, 1.0), 1), (0, lp(N(.2), 300) * ex(.2, .05), 2)])), .5); S['streak'] = (nrm(seq(.4, [(0, bell(740, .35), 1), (.045, bell(1109, .33), .8)])), .36)
 # looping ambience: wind through a yard, distant birds, creaking sheet metal
 R = np.random.default_rng(99); L = 24.0; m = n(L); w = R.standard_normal(m + n(2)); g = np.interp(np.arange(m + n(2)) / SR, np.arange(0, 28, 1.7), R.uniform(.35, 1, len(np.arange(0, 28, 1.7)))); a = lp(w, 260) * g * 2.4 + bp(w, 260, 900) * g ** 2 * .7 + bp(np.random.default_rng(3).standard_normal(len(w)), 2000, 6000) * g ** 3 * .05
 for _ in range(16):

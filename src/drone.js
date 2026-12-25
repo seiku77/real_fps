@@ -200,7 +200,7 @@ class Hunter {
   remove() { this.motor.stop(); this.o.free(); }
 }
 export class Swarm extends Waves {
-  static need = depot; static wait = 'ドローンを準備しています'; missed = 0;
+  static need = depot; static wait = 'ドローンを準備しています'; missed = 0; get aid() { return false; }
   constructor(g) { super(g, { size: w => [3, 4, 6, 7, 9, 12][w - 1], cap: w => Math.min(6, 2 + w), wait: 6, count: n => `ドローン ${n}機`, intro: ['ドローン迎撃', '音のする方を見てください。突入の前に撃ち落とします'] }); }
   make(w) { const g = this.g, P = g.player.pos, big = w > 1 && this.alive().filter(e => e.big).length < (w > 3 ? 2 : 1) && Math.random() < .4, a = Math.random() * 6.28, r = 46; return this.put(new Hunter(this, big ? 'hexa' : 'quad', V(clamp(P.x + Math.sin(a) * r, -58, 58), rnd(17, 24), clamp(P.z + Math.cos(a) * r, -58, 58)))); }
   /** only a few attack at the same time */

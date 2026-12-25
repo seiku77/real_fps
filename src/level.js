@@ -17,6 +17,7 @@ export class Assets {
   async set(n) { const [map, normalMap, roughnessMap] = await Promise.all([this.tex(`tex/${n}_c.jpg`, { srgb: true }), this.tex(`tex/${n}_n.jpg`), this.tex(`tex/${n}_o.jpg`)]); return { map, normalMap, roughnessMap }; }
 }
 export class Level {
+  posts = []; // round things that stand in the way for a while
   async load(A, gfx) {
     const { scene, renderer } = gfx; const sets = ['conc', 'floor', 'brick', 'paint', 'rust', 'corr', 'wood', 'fabric'];
     const [glb, col, meta, probes, env, sky, ind, sun, noise, mask, grass, dC, dN, aC, aN, fl, ...S] = await Promise.all([A.glb('level.glb'), A.bin('level_col.bin'), A.json('level.json'), A.bin('probes.bin'), A.bin('env.bin'), A.tex('sky.jpg', { srgb: true, rep: false, mip: false }), A.tex('lm_ind.webp', { rep: false }), A.tex('lm_sun.webp', { rep: false }), A.tex('tex/noise.png'), A.tex('ground_mask.png', { rep: false }), A.bin('grass.bin'), A.tex('tex/dirt_c.jpg', { srgb: true }), A.tex('tex/dirt_n.jpg'), A.tex('tex/asphalt_c.jpg', { srgb: true }), A.tex('tex/asphalt_n.jpg'), A.set('floor'), ...sets.map(n => A.set(n))]);
@@ -98,7 +99,7 @@ export class Level {
   collide(p, r, h, vel) {
     let ground = false; const seg = _seg; seg.start.set(p.x, p.y + r, p.z); seg.end.set(p.x, p.y + h - r, p.z); const x0 = p.x, y0 = p.y, z0 = p.z; _box.makeEmpty(); _box.expandByPoint(seg.start); _box.expandByPoint(seg.end); _box.min.addScalar(-r); _box.max.addScalar(r);
     this.bvh.shapecast({ intersectsBounds: b => b.intersectsBox(_box), intersectsTriangle: t => { const d = t.closestPointToSegment(seg, _p1, _p2); if (d < r) { const dep = r - d, n = _p2.sub(_p1); if (n.lengthSq() < 1e-10) return; n.normalize(); if (n.y > .55) { ground = true; } else if (n.y > .05 && n.y < .55) { n.y = 0; n.normalize(); } seg.start.addScaledVector(n, dep); seg.end.addScaledVector(n, dep); if (vel) { const v = vel.dot(n); if (v < 0) vel.addScaledVector(n, -v); } } } });
-    p.set(seg.start.x, seg.start.y - r, seg.start.z); return this.floor(p, ground);
+    p.set(seg.start.x, seg.start.y - r, seg.start.z); for (const q of this.posts) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), R = r + q.r; if (d < R && d > 1e-4 && p.y < q.h) { p.x += dx / d * (R - d); p.z += dz / d * (R - d); } } return this.floor(p, ground);
   }
   floorY() { return 0; }
   /** nobody leaves the ground plane or the fenced yard */

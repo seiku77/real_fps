@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>第七廃工廠</title>
-<meta name="claude:search" content="ブラウザで遊べるリアルな一人称視点の射撃ゲーム。拠点制圧、爆弾解除、夜間潜入、狙撃手対決など14のモード。PC・スマートフォン・VRヘッドセット対応。FPS shooter, WebXR VR, Three.js.">
+<meta name="claude:search" content="ブラウザで遊べるリアルな一人称視点の射撃ゲーム。拠点制圧、爆弾解除、夜間潜入、狙撃手対決など17のモード。PC・スマートフォン・VRヘッドセット対応。FPS shooter, WebXR VR, Three.js.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0c0e0d">
 <link rel="stylesheet" href="src/style.css">
@@ -22,6 +22,8 @@
   <div id="h-scope" class="scope" hidden></div>
   <div id="h-msg" class="msg"></div>
   <div id="h-hint" class="hint"></div>
+  <div id="h-pop" class="pop"></div>
+  <div id="h-aid" class="aid" hidden><b>支援</b><span></span><p><i><i></i></i><i><i></i></i><i><i></i></i></p></div>
   <div class="hp"><i id="h-hp"></i></div>
   <div class="gun"><div class="cnt"><b id="h-ammo"></b><span id="h-res"></span></div><div class="meta"><span id="h-wname"></span><span id="h-fmode"></span><span id="h-nade"></span></div></div>
 </section>
@@ -36,9 +38,11 @@
     <button id="b-modes" data-open="s-modes">モード選択</button>
     <button id="b-custom">武器とカスタマイズ</button>
     <button id="b-vr" disabled>VRで入る</button>
+    <button id="b-career" data-open="s-career">戦績と実績</button>
     <button data-open="s-set">設定</button>
     <button data-open="s-help">操作方法</button>
   </nav>
+  <p id="rank"><b></b><i><i></i></i><em></em></p>
   <p id="vr-note" class="note"></p>
 </main>
 
@@ -61,24 +65,33 @@
   <label>画質<select data-set="quality"><option value="auto">自動</option><option value="low">低</option><option value="mid">中</option><option value="high">高</option></select></label>
   <label>視点の感度<input type="range" min=".2" max="3" step=".05" data-set="sens"></label>
   <label>音量<input type="range" min="0" max="1" step=".05" data-set="vol"></label>
+  <label>とどめの瞬間をゆっくり見せる<input type="checkbox" data-set="slowmo"></label>
   <label>上下の視点を反転<input type="checkbox" data-set="invert"></label>
   <label>狙いを右クリックで切り替え<input type="checkbox" data-set="adsToggle"></label>
   <label>VR：弾倉交換とボルト操作を自動にする<input type="checkbox" data-set="vrAuto"></label>
   <label>VR：移動中に視野を狭めて酔いを抑える<input type="checkbox" data-set="vrVignette"></label>
   <button data-close class="go">閉じる</button></div></section>
 
+<section id="s-career" class="sheet" hidden role="dialog" aria-label="戦績と実績"><div>
+  <h2>戦績と実績</h2>
+  <dl id="k-head"></dl>
+  <div id="k-list"></div>
+  <button data-close class="go">閉じる</button></div></section>
+
 <section id="s-help" class="sheet" hidden role="dialog" aria-label="操作方法"><div>
   <h2>操作方法</h2>
   <h3>キーボードとマウス</h3>
-  <dl><dt>W A S D</dt><dd>移動</dd><dt>Shift</dt><dd>走る</dd><dt>C / Ctrl</dt><dd>屈む</dd><dt>Space</dt><dd>跳ぶ</dd><dt>Q / E</dt><dd>左右に身を乗り出す</dd><dt>左クリック</dt><dd>射撃</dd><dt>右クリック</dt><dd>照準器で狙う</dd><dt>R</dt><dd>装填（M870とKar98kの1発ずつの装填は、射撃で中断できる）</dd><dt>B</dt><dd>連射と単射の切り替え</dd><dt>1 / 2 / ホイール</dt><dd>武器の切り替え</dd><dt>G</dt><dd>手榴弾</dd><dt>F</dt><dd>ライト・レーザーの入り切り</dd><dt>Esc</dt><dd>一時停止</dd></dl>
+  <dl><dt>W A S D</dt><dd>移動</dd><dt>Shift</dt><dd>走る</dd><dt>C / Ctrl</dt><dd>屈む</dd><dt>Space</dt><dd>跳ぶ</dd><dt>Q / E</dt><dd>左右に身を乗り出す</dd><dt>左クリック</dt><dd>射撃</dd><dt>右クリック</dt><dd>照準器で狙う</dd><dt>R</dt><dd>装填（M870とKar98kの1発ずつの装填は、射撃で中断できる）</dd><dt>B</dt><dd>連射と単射の切り替え</dd><dt>1 / 2 / ホイール</dt><dd>武器の切り替え</dd><dt>G</dt><dd>手榴弾</dd><dt>V</dt><dd>支援を呼ぶ。敵を倒すと、偵察、迫撃砲（狙った場所）、全域砲撃の順に使えるようになる</dd><dt>F</dt><dd>ライト・レーザーの入り切り</dd><dt>Esc</dt><dd>一時停止</dd></dl>
+  <h3>敵の種類と燃える物</h3>
+  <dl><dt>突撃兵（赤い腕章）</dt><dd>散弾銃で走って来る。近づかれる前に倒す</dd><dt>盾兵</dt><dd>盾は弾を止める。足元や横を撃つか、爆発か、Kar98kやSVDなどの強い小銃を使う</dd><dt>重装兵</dt><dd>胴の装甲が厚い。頭か、爆発を狙う</dd><dt>RPG兵（黄色い腕章）</dt><dd>「RPG！」と出たら、物陰から離れて走る</dd><dt>ガスボンベ</dt><dd>白と赤のボンベは、撃つと少し後に爆発する</dd></dl>
   <h3>モードごとの操作</h3>
-  <dl><dt>爆弾解除・拠点制圧</dt><dd>印の場所へ行く。爆弾は、そばで止まっていると解除が進む。拠点は、円の中に敵がいない間だけ確保が進む</dd><dt>夜のモード</dt><dd>F（VRはY、スマートフォンは「ライト」）で、どの銃でも灯りを点けられる。点けると遠くから見つかる</dd><dt>夜間潜入</dt><dd>屈んでゆっくり歩くと見つかりにくい。消音器は自動で付く</dd></dl>
+  <dl><dt>連戦</dt><dd>波を退けると強化のカードが3枚出る。1枚を撃つか、1・2・3キーで選ぶ</dd><dt>爆弾解除・拠点制圧</dt><dd>印の場所へ行く。爆弾は、そばで止まっていると解除が進む。拠点は、円の中に敵がいない間だけ確保が進む</dd><dt>夜のモード</dt><dd>F（VRはY、スマートフォンは「ライト」）で、どの銃でも灯りを点けられる。点けると遠くから見つかる</dd><dt>夜間潜入</dt><dd>屈んでゆっくり歩くと見つかりにくい。消音器は自動で付く</dd></dl>
   <h3>FPVドローン</h3>
   <dl><dt>W / S</dt><dd>前進 / 後退。向いている方へ飛ぶ</dd><dt>A / D</dt><dd>左右に動く</dd><dt>マウス</dt><dd>機体の向き</dd><dt>Shift / 右クリック</dt><dd>全速力。速いほど撃たれにくい</dd><dt>Space / Ctrl</dt><dd>上昇 / 下降</dd><dt>左クリック</dt><dd>その場で起爆（物に当たれば自動で爆発する）</dd><dt>戦車</dt><dd>後ろが弱い。正面と網のある上面は2機以上かかる</dd><dt>妨害車</dt><dd>近くでは電波が乱れ、長くいると切れる。速く突っ込むか、先に破壊する</dd><dt>VR</dt><dd>左スティックで前後左右、右スティックで向き、右トリガーで加速、左トリガーで上昇、左グリップで下降、Aで起爆</dd><dt>スマートフォン</dt><dd>左で前後左右、右で向き、「加速」と「起爆」のボタン</dd></dl>
   <h3>谷のモードと長距離射場</h3>
   <dl><dt>右クリック</dt><dd>スコープをのぞく</dd><dt>ホイール</dt><dd>倍率（5〜25倍）</dd><dt>T</dt><dd>距離を測り、照準をその距離に合わせる</dd><dt>Z / X</dt><dd>照準距離を10mずつ変える</dd><dt>Shift</dt><dd>息を止めて揺れを抑える（約6秒）</dd><dt>C / Ctrl</dt><dd>土のうの陰に隠れる</dd><dt>風</dt><dd>表示された向きと強さの分、弾が流れる。「風補正」の目盛り分だけ、その方向へずらして撃つ</dd><dt>VR</dt><dd>スコープをのぞきながら、右スティック上下で倍率、左スティック上下で照準距離、左トリガーで測距</dd><dt>スマートフォン</dt><dd>「狙う」の間は、武器が倍率、ライトが測距、跳ぶが息止めになる</dd></dl>
   <h3>VR</h3>
-  <dl><dt>右トリガー</dt><dd>射撃</dd><dt>左グリップ</dt><dd>近くの物をつかむ。銃身に添えれば両手で構える。弾倉は引き抜き、腰から次の弾倉やクリップを取って銃に差し込む。スライドやハンドルは引いて離す</dd><dt>右グリップ</dt><dd>左手で銃を支えたまま握ると、右手がボルトをつかむ。起こして引き、押して倒す（ボルトは左手でも動かせる）</dd><dt>M870</dt><dd>前床を握った左手を前後に動かす。弾は腰から取り、下から1発ずつ込める</dd><dt>M19・二連散弾銃</dt><dd>M19は弾倉をつかんで左へ、二連散弾銃は根元をつかんで下へ引くと開く。弾は腰から取り、後ろから差し込む</dd><dt>RPG-7</dt><dd>腰から弾を取り、筒先に差し込む</dd><dt>B</dt><dd>弾倉を落とす・ボルトを開く</dd><dt>A</dt><dd>武器の切り替え。初弾の装填とボルト操作の代わりにもなる</dd><dt>X / Y</dt><dd>連射と単射 / ライト・レーザー</dd><dt>左のメニューボタン</dt><dd>メニューを開く・閉じる（Yの長押しでも開く）</dd><dt>左トリガー</dt><dd>手榴弾を持ち、腕を振って離す</dd><dt>左スティック</dt><dd>移動、押し込みで走る</dd><dt>右スティック</dt><dd>向きを変える、押し込みで屈む</dd></dl>
+  <dl><dt>右トリガー</dt><dd>射撃</dd><dt>左グリップ</dt><dd>近くの物をつかむ。銃身に添えれば両手で構える。弾倉は引き抜き、腰から次の弾倉やクリップを取って銃に差し込む。スライドやハンドルは引いて離す</dd><dt>右グリップ</dt><dd>左手で銃を支えたまま握ると、右手がボルトをつかむ。起こして引き、押して倒す（ボルトは左手でも動かせる）</dd><dt>M870</dt><dd>前床を握った左手を前後に動かす。弾は腰から取り、下から1発ずつ込める</dd><dt>M19・二連散弾銃</dt><dd>M19は弾倉をつかんで左へ、二連散弾銃は根元をつかんで下へ引くと開く。弾は腰から取り、後ろから差し込む</dd><dt>RPG-7</dt><dd>腰から弾を取り、筒先に差し込む</dd><dt>B</dt><dd>弾倉を落とす・ボルトを開く</dd><dt>A</dt><dd>武器の切り替え。初弾の装填とボルト操作の代わりにもなる</dd><dt>X / Y</dt><dd>連射と単射 / ライト・レーザー</dd><dt>左のメニューボタン</dt><dd>メニューを開く・閉じる（Yの長押しでも開く）</dd><dt>左トリガー</dt><dd>手榴弾を持ち、腕を振って離す。左手を耳元に当てて引くと支援を呼ぶ（迫撃砲は銃の向いた先）</dd><dt>左スティック</dt><dd>移動、押し込みで走る</dd><dt>右スティック</dt><dd>向きを変える、押し込みで屈む</dd></dl>
   <button data-close class="go">閉じる</button></div></section>
 
 <script type="module" src="src/main.js"></script>

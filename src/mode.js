@@ -1,7 +1,8 @@
 // What every mode is built from: labels over places, a small base class with shared tools, and waves of opponents.
 import * as THREE from 'three';
 import { G, patchDyn, ambUniform, LAMPS } from './gfx.js';
-import { Enemy, DIFF } from './enemy.js';
+import { DIFF } from './enemy.js';
+import { recruit, LIMIT } from './troops.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), fmt = s => `${Math.max(0, s) / 60 | 0}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`, mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const t1 = V(), t2 = V();
 export const by = (g, e, n, h) => ({ easy: e, normal: n, hard: h })[g.set.diff];
@@ -18,6 +19,8 @@ export class Mark {
 
 export class Mode {
   constructor(g) { this.g = g; this.marks = []; this.things = []; this.fires = []; this.lamps = []; this.t = 0; }
+  /** help over the radio, and gas cylinders in the yard */
+  get aid() { return true; } get gas() { return true; }
   // what the game asks a mode
   begin() {} update() {} killed() {} plate() {} result(win) { return { title: win ? '任務完了' : '戦死', score: 0, rows: [] }; } status() { return ['', '']; }
   // tools shared by the modes
@@ -29,7 +32,9 @@ export class Mode {
   alive() { return this.g.enemies.filter(e => !e.dead); }
   put(e) { this.g.enemies.push(e); return e; }
   /** a rifleman who appears out of sight. know: he already has an idea where the player is */
-  soldier(know, near) { const g = this.g, p = near ? this.around(near) : g.spawnPoint(); if (!p) return null; const e = new Enemy(g, p, DIFF[g.set.diff]); if (know) { e.known = g.player.pos.clone().add(V(rnd(-7, 7), 0, rnd(-7, 7))); e.knownT = g.time + rnd(1, 5); } return this.put(e); }
+  soldier(know, near, kind) { const g = this.g, p = near ? this.around(near) : g.spawnPoint(); if (!p) return null; if (kind && this.alive().filter(e => e.kind === kind).length >= LIMIT[kind]) kind = null; const e = recruit(g, p, DIFF[g.set.diff], kind, Math.max(1, (g.wave || 5) / 5 | 0)); if (kind && !this.met?.[kind]) { (this.met ??= {})[kind] = 1; g.hud.feed(`${e.name}を確認`); } if (know || kind === 'boss') { e.known = g.player.pos.clone().add(V(rnd(-7, 7), 0, rnd(-7, 7))); e.knownT = g.time + rnd(1, 5); } return this.put(e); }
+  /** now and then a specialist among the men who keep coming */
+  odd(from = 40, k = .22) { return this.t > from && Math.random() < k ? ['rush', 'rush', 'shield', 'rpg'][Math.random() * 4 | 0] : null; }
   around(c, r = 7) { const g = this.g, L = g.level; for (let i = 0; i < 40; i++) { const p = L.cellPos(L.nearestFree(c.x + rnd(-r, r), c.z + rnd(-r, r)), V()); if (p.distanceTo(g.player.pos) > 14 && p.distanceTo(c) < r + 3 && !g.enemies.some(e => !e.dead && e.pos.distanceTo(p) < 1.5)) return p; } return null; }
   /** old bodies are cleared away behind the player's back */
   tidy(max = 7) { const g = this.g, d = g.enemies.filter(e => e.dead && e.deadT > 5); if (d.length <= max) return; g.camDir(t2); const e = d.find(e => t1.subVectors(e.pos, g.player.head).normalize().dot(t2) < .3) || (d.length > max + 4 && d[0]); if (e) { e.remove(); g.enemies.splice(g.enemies.indexOf(e), 1); } }
@@ -53,14 +58,18 @@ export const common = (g, acc) => [['撃破', g.stats.kills], ['命中率', acc 
 export class Waves extends Mode {
   constructor(g, o = {}) { super(g); Object.assign(this, { size: w => [3, 4, 5, 6, 8, 10][w - 1], cap: w => w > 4 ? 6 : 5, last: 6, ...o }); }
   begin() { const g = this.g; g.waves = this.last; g.next = this.wait ?? 4; this.say(...(this.intro || ['第七廃工廠', '敷地内の武装勢力をすべて排除してください']), 4); this.radio(); }
-  make(w) { return this.soldier(w > 1 || Math.random() < .5); }
+  /** who comes in wave w: a list with one entry for each man, null for a rifleman */
+  roster(w, n) { const L = Array(n).fill(null); (this.cast?.[w] || []).forEach((k, i) => { if (i < n) L[i] = k; }); return mix(L); }
+  make(w) { if (this.listW !== w) { this.listW = w; this.list = this.roster(w, this.g.queue); } const k = this.list[0], e = this.soldier(w > 1 || Math.random() < .5, null, k); if (e) this.list.shift(); return e; }
   update(dt) {
     const g = this.g, n = this.alive().length; if (g.queue === 0 && n === 0) {
-      if (g.wave > 0 && !g.cleared) { g.cleared = true; g.next = 6.5; if (g.wave >= this.last) { this.say('敷地を制圧', '残敵なし'); g.next = 3.5; } else { this.supply(g.wave); } }
-      if ((g.next -= dt) <= 0) { if (g.wave >= this.last) { g.finish(true); return; } g.wave++; g.cleared = false; g.queue = this.size(g.wave); this.spT = 0; this.say(`第${g.wave}波`, this.count?.(g.queue) ?? `敵兵 ${g.queue}名`, 2.6); this.radio(); }
+      if (g.wave > 0 && !g.cleared) { g.cleared = true; if (this.hurt0 === (g.stats.hurt || 0)) { g.career.mark('clean'); g.stats.bonus = (g.stats.bonus || 0) + 150; g.hud.pop('無傷で撃退', '+150'); } g.next = 6.5; if (g.wave >= this.last) { this.say('敷地を制圧', '残敵なし'); g.next = 3.5; } else { this.supply(g.wave); } }
+      if ((g.next -= dt) <= 0) { if (g.wave >= this.last) { g.finish(true); return; } g.wave++; g.cleared = false; g.queue = this.size(g.wave); this.spT = 0; this.hurt0 = g.stats.hurt || 0; this.say(`第${g.wave}波`, this.count?.(g.queue) ?? `敵兵 ${g.queue}名`, 2.6); this.radio(); }
     }
     if (g.queue > 0 && n < this.cap(g.wave) && (this.spT -= dt) <= 0 && this.make(g.wave)) { g.queue--; this.spT = rnd(.15, .5); } this.tidy();
   }
+  /** the last man of a wave falls slowly */
+  killed() { if (this.g.remaining() === 0) this.g.linger(); }
   supply(w) { this.g.resupply(); this.say(`第${w}波を撃退`, '弾薬を補給しました。次の接近に備えてください', 4.5); }
   status() { const g = this.g; return [g.wave ? `第${g.wave}波${this.last < 99 ? ` / ${this.last}` : ''}` : '接敵準備', g.wave ? `残敵 ${g.remaining()}` : '']; }
   result(win, acc) { const g = this.g, s = g.stats; return { title: win ? '制圧完了' : '戦死', score: s.kills * 100 + s.heads * 50 + (win ? 1000 : 0), rows: [['到達', `第${g.wave}波`], ...common(g, acc)] }; }

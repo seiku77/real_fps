@@ -46,6 +46,10 @@ export class FX {
   }
   /** m: 0 carbine, 1 pistol, 2 full-power rifle, 3 .45, 4 shotgun shell */
   casing(p, v, q, m = 0) { const i = this.ci[m]++ % this.cm[m].count; this.cas[m * 100 + i] = { m, i, p: p.clone(), v: v.clone(), q: q.clone(), w: V(rnd(-18, 18), rnd(-26, 26), rnd(-18, 18)), t: 0, b: 0 }; }
+  /** a small, sharp blast in mid-air */
+  burst(p) {
+    this.g.flash.position.copy(p); this.g.flash.intensity = 200; this.ft = .06; for (let i = 0; i < 8; i++) this.part({ p: p.clone().add(V(rnd(-.2, .2), rnd(-.2, .3), rnd(-.2, .2))), v: V(rnd(-5, 5), rnd(-1, 5), rnd(-5, 5)), s: rnd(.22, .45), life: rnd(.08, .22), c: [14, 5.5, 1.5], a: .9, k: -1, grow: 2, drag: 5 }); this.puff(p, V(0, 1, 0), 12, [.34, .30, .27], .42, 1.6, 4.5, .55); for (let i = 0; i < 14; i++) this.line(p, V(rnd(-1, 1), rnd(-.3, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(8, 26)), .03, .002, [9, 4.5, 1.4], rnd(.08, .3)); this.audio.play('boom', { pos: p, ref: 7, gain: .8, rate: 1.45 });
+  }
   explode(p) {
     const L = this.light(v2.copy(p).setY(p.y + .4), V()); this.g.flash.position.copy(p).setY(p.y + .5); this.g.flash.intensity = 420; this.ft = .10; const up = V(0, 1, 0);
     const soil = (k) => [L.x * k * 1.28, L.y * k * 1.02, L.z * k * .76], ring = (n, f) => { for (let i = 0; i < n; i++) f(i / n * 6.283 + rnd(-.2, .2)); };

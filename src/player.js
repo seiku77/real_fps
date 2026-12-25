@@ -9,7 +9,7 @@ export class Player {
   constructor(game) { this.g = game; this.pos = V(); this.vel = V(); this.head = V(); this.reset(); }
   reset() {
     this.pos.copy(SPAWN.pos); this.vel.set(0, 0, 0); this.yaw = SPAWN.yaw; this.pitch = 0; this.hp = 100; this.dead = false; this.deadT = 0; this.ground = true;
-    this.crouch = 0; this.crouched = false; this.wantCrouch = false; this.lean = 0; this.speed = 0; this.sprint = false; this.stamina = 1; this.lastHit = -99;
+    this.crouch = 0; this.crouched = false; this.wantCrouch = false; this.lean = 0; this.speed = 0; this.sprint = false; this.stamina = 1; this.lastHit = -99; this.safe = 0;
     this.recP = this.recY = this.recVP = this.recVY = 0; this.shake = 0; this.supp = 0; this.fall = 0; this.stepD = 0; this.landK = 0; this.dx = this.dy = 0; this.beat = 0; this.sway = 1; this.head.copy(this.pos).setY(this.pos.y + 1.66);
   }
   chest(o) { return o.set(lerp(this.pos.x, this.head.x, .6), this.pos.y + (this.head.y - this.pos.y) * .76, lerp(this.pos.z, this.head.z, .6)); }
@@ -17,7 +17,7 @@ export class Player {
   /** view climb from a shot; part of it stays and must be pulled back down by hand */
   recoil(d, ads) { const k = ads ? .82 : 1, c = this.crouched ? .8 : 1; this.recVP += d.kick[0] * 21 * k * c * (.85 + Math.random() * .3); this.recVY += (Math.random() * 2 - .85) * d.kick[1] * 19 * k * c; this.shake = Math.min(1, this.shake + .10); }
   damage(n, v, owner) {
-    if (this.dead || this.g.state !== 'play') return; n *= this.g.hurtK; this.hp -= n; this.lastHit = this.g.time; this.shake = Math.min(1.4, this.shake + .5); this.recVP += (Math.random() - .3) * .5; this.recVY += (Math.random() - .5) * .6;
+    if (this.dead || this.g.state !== 'play') return; n *= this.g.hurtK * this.g.mod.armor; if (this.g.time < (this.safe || 0)) return; this.hp -= n; if (this.hp <= 0 && this.g.mod.wind > 0) { this.g.mod.wind--; this.hp = 60; this.safe = this.g.time + 1.2; this.g.linger(1.4); this.g.hud.pop('不屈', '立ち上がった'); this.g.vr.toast('不屈', '立ち上がった', 1.4); } this.lastHit = this.g.time; this.shake = Math.min(1.4, this.shake + .5); this.recVP += (Math.random() - .3) * .5; this.recVY += (Math.random() - .5) * .6;
     this.g.audio.play('flesh*', { gain: .9 }); if (Math.random() < .5) this.g.audio.play('hurt*', { gain: .7, rate: .95 }); this.g.onHurt(n, v, owner);
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.deadT = 0; this.g.onDeath(); }
   }
@@ -25,7 +25,7 @@ export class Player {
   update(dt, i, vr) {
     const L = this.g.level; this.shake *= Math.exp(-dt * 6); this.supp = Math.max(0, this.supp - dt * .55);
     if (this.dead) { this.deadT += dt; if (!vr) this.deathCam(dt); return; }
-    if (this.g.time - this.lastHit > 5 && this.hp < 100) this.hp = Math.min(100, this.hp + dt * this.g.regen);
+    if (this.g.time - this.lastHit > this.g.mod.wait && this.hp < 100) this.hp = Math.min(100, this.hp + dt * this.g.regen * this.g.mod.regen);
     if (this.hp < 38 && (this.beat -= dt) < 0) { this.beat = .82; this.g.audio.play('heart', { gain: .9 * (1 - this.hp / 38) + .25, vary: 0, wet: 0 }); }
     if (!vr) { this.yaw -= i.dx; this.pitch = clamp(this.pitch - i.dy, -1.5, 1.5); this.dx = lerp(this.dx, i.dx / Math.max(dt, .004) * .016, .5); this.dy = lerp(this.dy, i.dy / Math.max(dt, .004) * .016, .5); }
     // stance
@@ -33,7 +33,7 @@ export class Player {
     if (!vr) this.crouch += ((this.crouched ? 1 : 0) - this.crouch) * damp(9, dt);
     const mag = Math.min(1, Math.hypot(i.mx, i.mz)); this.sprint = i.sprint && i.mz > .3 && !this.crouched && !i.ads && this.stamina > .02 && mag > .4; this.stamina = clamp(this.stamina + (this.sprint ? -dt / 9 : dt / 5), 0, 1);
     const top = this.sprint ? 5.6 : this.crouched ? 1.55 : i.ads ? 1.95 : 3.5;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); wish.set(i.mx * c - i.mz * s, 0, -i.mx * s - i.mz * c); if (wish.lengthSq() > 1) wish.normalize(); if (i.mz < 0) wish.multiplyScalar(.8); wish.multiplyScalar(top);
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); wish.set(i.mx * c - i.mz * s, 0, -i.mx * s - i.mz * c); if (wish.lengthSq() > 1) wish.normalize(); if (i.mz < 0) wish.multiplyScalar(.8); wish.multiplyScalar(top * this.g.mod.move);
     const k = damp(this.ground ? (mag > .05 ? 9 : 12) : 1.4, dt); this.vel.x += (wish.x - this.vel.x) * k; this.vel.z += (wish.z - this.vel.z) * k;
     if (i.jump && this.ground && !this.crouched) { this.vel.y = 3.55; this.ground = false; this.g.audio.play('cloth*', { gain: .5 }); }
     this.vel.y -= 9.81 * dt; const vy = this.vel.y, n = Math.max(1, Math.ceil(this.vel.length() * dt / .12)); let gr = false; for (let q = 0; q < n; q++) { this.pos.addScaledVector(this.vel, dt / n); gr = L.collide(this.pos, .29, this.crouched ? 1.15 : 1.78, this.vel) || gr; }

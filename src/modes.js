@@ -7,10 +7,16 @@ import { Fpv, Swarm } from './drone.js';
 import { Target, plateGeometry } from './range.js';
 import { SPAWN } from './player.js';
 import { DEFS } from './weapons.js';
+import { Gauntlet } from './perks.js';
 import { SLOTS } from './loadout.js';
 const { clamp } = THREE.MathUtils, t1 = V(), t2 = V();
 
+/** the original mission: every wave brings something new */
+class Ops extends Waves {
+  cast = { 2: ['rush'], 3: ['rush', 'shield'], 4: ['rpg', 'rush', 'shield'], 5: ['heavy', 'rush', 'rush'], 6: ['heavy', 'rpg', 'shield', 'rush', 'rush'] };
+}
 class Survive extends Waves {
+  roster(w, n) { const L = Array(n).fill(null); for (let i = 0; i < Math.min(n * .6, (w - 1) * .8); i++) L[i] = w > 5 && i % 5 === 4 ? 'heavy' : w > 3 && i % 4 === 3 ? 'rpg' : w > 2 && i % 3 === 1 ? 'shield' : 'rush'; return mix(L); }
   constructor(g) { super(g, { last: Infinity, size: w => Math.min(20, 2 + Math.ceil(w * 1.4)), cap: w => Math.min(8, 4 + (w >> 1)), intro: ['サバイバル', '倒れるまで、終わらない波を食い止めてください'] }); }
   supply(w) { const g = this.g, A = g.arms; for (const q of Object.values(A.w)) q.reserve = Math.max(q.reserve, Math.min(q.d.reserve, q.reserve + Math.ceil(q.d.reserve * .45))); if (w % 2 === 0) A.nades = Math.min(5, A.nades + 2); this.say(`第${w}波を撃退`, w % 2 ? '弾薬を一部補給しました' : '弾薬と手榴弾を補給しました', 4); }
   result(win, acc) { const r = super.result(win, acc); r.score += Math.max(0, this.g.wave - 1) * 250; return r; }
@@ -44,7 +50,7 @@ class Control extends Mode {
       const o = p.v >= 1 ? 1 : p.v <= -1 ? -1 : p.own > 0 && p.v > 0 ? 1 : p.own < 0 && p.v < 0 ? -1 : 0; if (o !== p.own) { if (o > 0) { this.taken = (this.taken || 0) + 1; this.say(`${p.n}地点を確保`, this.p.filter(q => q !== p && q.own > 0).length === 2 ? '' : '残りの地点へ向かってください', 2.4); g.audio.play('beep', { gain: .5, vary: 0 }); if (this.taken % 2 === 0) g.resupply(); for (const e of E) if (Math.random() < .5) e.post = p.at; } else if (p.own > 0) { this.say(`${p.n}地点が奪われています`, '', 2.4); g.audio.play('beep', { gain: .5, rate: .6, vary: 0 }); } p.own = o; }
       const c = p.v > .02 ? '#8fd0ff' : p.v < -.02 ? '#ff7a5c' : '#e9e4d4'; p.m.color = me && !foe && p.v < 1 ? '#ffffff' : p.own > 0 ? '#8fd0ff' : p.own < 0 ? '#ff7a5c' : '#e9e4d4'; p.ring.material.color.set(c); p.ring.material.opacity = me ? .8 : .45;
     }
-    if (this.p.every(p => p.own > 0)) { g.finish(true); return; } const cap = by(g, 4, 5, 6); if (E.length < cap && (this.spT -= dt) < 0) { this.spT = by(g, 7, 5, 3.6); const mine = this.p.filter(p => p.own > 0), e = this.soldier(Math.random() < .35); if (e) e.post = (mine.length ? mine[Math.random() * mine.length | 0] : this.p[Math.random() * 3 | 0]).at; }
+    if (this.p.every(p => p.own > 0)) { g.finish(true); return; } const cap = by(g, 4, 5, 6); if (E.length < cap && (this.spT -= dt) < 0) { this.spT = by(g, 7, 5, 3.6); const mine = this.p.filter(p => p.own > 0), e = this.soldier(Math.random() < .35, null, this.odd()); if (e) e.post = (mine.length ? mine[Math.random() * mine.length | 0] : this.p[Math.random() * 3 | 0]).at; }
   }
   status() { const h = this.here, own = this.p.map(p => `${p.n}${p.own > 0 ? '○' : p.own < 0 ? '×' : '－'}`).join(' '); return [`${fmt(this.left)}　${own}`, h ? h.foe && h.v < 1 ? `${h.n}地点に敵がいます` : h.v < 1 ? `${h.n}地点を確保中 ${Math.round((h.v + 1) * 50)}%` : `${h.n}地点を確保済み` : '']; }
   result(win, acc) { const g = this.g; return { title: win ? '全拠点を確保' : this.late ? '時間切れ' : '戦死', score: g.stats.kills * 60 + this.p.filter(p => p.own > 0).length * 300 + (win ? 1500 + Math.round(this.left * 8) : 0), rows: [['確保', `${this.p.filter(p => p.own > 0).length} / 3`], ...common(g, acc)] }; }
@@ -68,7 +74,7 @@ class Bombs extends Mode {
     const g = this.g, P = g.player; this.tidy(); if (this.boom) { if ((this.boom -= dt) <= 0) g.finish(false); return; } this.left -= dt; this.now = null; for (const p of this.p) { this.face(p, p.off ? 'SAFE' : fmt(this.left)); if (p.off) continue; const near = Math.hypot(P.pos.x - p.at.x, P.pos.z - p.at.z) < 1.7 && P.pos.y < 1; if (near) this.now = p; if (near && P.speed < 1.2) { p.k += dt / by(g, 4, 6, 7.5); if ((this.clk = (this.clk || 0) - dt) < 0) { this.clk = .8; g.audio.play('sel', { gain: .5, rate: rnd(1.4, 1.9) }); } if (p.k >= 1) this.safe(p); } else p.k = Math.max(0, p.k - dt * .25); }
     if ((this.beepT -= dt) < 0) { this.beepT = clamp(this.left / 60, .16, 1); for (const p of this.p) if (!p.off) g.audio.play('beep', { pos: t1.copy(p.at).setY(.4), gain: .55, rate: 1.9, ref: 2.2, vary: 0 }); }
     if (this.done >= this.p.length) { g.finish(true); return; } if (this.left <= 0) { this.left = 0; this.boom = 1.5; for (const p of this.p) if (!p.off) { g.fx.explode(t1.copy(p.at).setY(.3)); g.explosion(p.at.clone().setY(.3)); p.o.visible = false; } }
-    const E = this.alive(); if (E.length < by(g, 3, 4, 5) && this.t > 25 && (this.spT = (this.spT ?? 0) - dt) < 0) { this.spT = by(g, 12, 9, 6); this.soldier(true); }
+    const E = this.alive(); if (E.length < by(g, 3, 4, 5) && this.t > 25 && (this.spT = (this.spT ?? 0) - dt) < 0) { this.spT = by(g, 12, 9, 6); this.soldier(true, null, this.odd()); }
   }
   safe(p) { const g = this.g; p.off = true; p.m.off = true; this.done++; this.left += by(g, 60, 45, 35); g.audio.play('beep', { gain: .7, rate: .8, vary: 0 }); const n = this.p.length - this.done; this.say(`爆弾${p.n}を解除`, n ? `残り${n}個。時間を延長しました` : '', 3); g.resupply(); if (n) for (let i = 0; i < by(g, 1, 2, 3); i++) this.soldier(true); }
   status() { const p = this.now; return [`${fmt(this.left)}　解除 ${this.done} / ${this.p.length}`, p ? `爆弾${p.n}を解除中 ${Math.round(p.k * 100)}%${this.g.player.speed > 1.2 ? '　止まってください' : ''}` : '']; }
@@ -78,6 +84,7 @@ class Bombs extends Mode {
 /** every weapon once, a new one after a few kills */
 const LADDER = ['rifle', 'akm', 'mp5', 'm249', 'thompson', 'mp40', 'type100', 'type99mg', 'm870', 'sawn', 'garand', 'svd', 'sniper', 'type99', 'kar98k', 'm19', 'pistol', 'colt', 'nambu', 'rpg7'];
 class GunGame extends Mode {
+  get aid() { return false; }
   begin() { this.i = 0; this.k = 0; this.need = by(this.g, 1, 1, 2); this.spT = 0; this.give(); const A = this.g.arms; A.cur.g.visible = false; A.cur = A.only; A.cur.g.visible = true; this.say('ガンゲーム', `${this.need}人倒すごとに武器が変わります。全${LADDER.length}種の使用時間を競います`, 5); this.radio(); }
   give() { const A = this.g.arms, w = A.w[LADDER[this.i]]; w.reset(); w.reserve = 999; A.only = w; }
   update(dt) {
@@ -92,6 +99,7 @@ class GunGame extends Mode {
 
 /** by night, past sentries with lamps */
 class Stealth extends Mode {
+  get aid() { return false; }
   /** the player keeps the chosen weapon if it can be silenced */
   static kit(lo) { const has = k => SLOTS[k].some(s => s.id === 'muzzle' && s.o.some(o => o.id === 'supp')), q = structuredClone(lo); if (!has(q.pri)) q.pri = 'rifle'; if (!has(q.sec)) q.sec = 'pistol'; for (const k of [q.pri, q.sec]) q[k].muzzle = 'supp'; return q; }
   begin() {
@@ -111,6 +119,7 @@ class Stealth extends Mode {
 /** a timed course through the yard: red plates are hostile, white ones are not */
 const COURSE = [[3, 22], [-4, 10], [-11, 1], [-9, -9], [-20, -20], [1, -27], [14, -22], [22, -3], [20, 11]];
 class Course extends Mode {
+  get aid() { return false; } get gas() { return false; }
   begin() {
     const g = this.g, L = g.level; let seed = 31; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, geo = { plate: plateGeometry() }, all = []; this.pen = 0; this.i = 0; this.go = 3.5; this.time = 0;
     this.st = COURSE.map(([x, z], i) => { const at = this.spot(x, z), eye = V(at.x, 1.6, at.z), t = []; for (let k = 0; k < 900 && t.length < (i % 2 ? 4 : 3) + 1; k++) { const c = L.cellPos(L.freeCells[R() * L.freeCells.length | 0], V()), d = c.distanceTo(at); if (d < 5 || d > 19 || all.some(p => p.distanceTo(c) < 2.2)) continue; if ([[0, .8], [-.22, 1.25], [.22, 1.25]].some(([u, y]) => L.blocked(eye, V(c.x + u, y, c.z)))) continue; all.push(c); const o = new Target(g, c, Math.atan2(at.x - c.x, at.z - c.z), geo); o.friend = t.length === 0 && i > 0; o.face.color.setHex(0xb8451c); if (o.friend) { o.face.color.setHex(0xf4f7fb); this.cross(o); } this.things.push(o.g); t.push(o); } return { at, t }; });
@@ -130,7 +139,8 @@ class Course extends Mode {
 
 /** order of the menu. at: yard | night | valley; the valley modes are run by snipe.js, the range by range.js */
 export const MODES = [
-  { key: 'ops', name: '作戦', at: 'yard', text: '敵部隊の6つの波を、すべて退ける', cls: Waves },
+  { key: 'ops', name: '作戦', at: 'yard', text: '敵部隊の6つの波を、すべて退ける', cls: Ops },
+  { key: 'perk', name: '連戦', at: 'yard', text: '波を退けるたびに強化を1つ選ぶ。5波ごとに指揮官が来る', cls: Gauntlet },
   { key: 'dom', name: '拠点制圧', at: 'yard', text: '3つの地点を同時に確保する。敵は取り返しに来る', cls: Control },
   { key: 'bomb', name: '爆弾解除', at: 'yard', text: '時間内に3個の爆弾を探し、守りながら解除する', cls: Bombs },
   { key: 'gun', name: 'ガンゲーム', at: 'yard', text: '倒すたびに武器が変わる。20種すべてを使い切る', cls: GunGame },
