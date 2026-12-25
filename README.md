@@ -19,7 +19,7 @@ node tools/serve.mjs 8080
 
 WebXRは **HTTPS** か **localhost** でしか動きません。Meta Quest では次のどちらかです。
 
-1. このフォルダーをHTTPSの静的ホスティングに置き、Quest のブラウザで開く
+1. このフォルダーをHTTPSの静的ホスティングに置き、Quest のブラウザで開く。GitHub Pages なら Settings → Pages で「Deploy from a branch」、このブランチ、`/ (root)` を選ぶだけでよい（リポジトリの公開か有料プランが必要）
 2. Quest をUSBでPCにつなぎ、開発者モードで `adb reverse tcp:8080 tcp:8080` を実行し、Quest のブラウザで `http://localhost:8080` を開く
 
 手元の証明書を使う場合は `node tools/serve.mjs 8443 --https cert.pem key.pem`。
