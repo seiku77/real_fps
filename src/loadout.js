@@ -1,0 +1,90 @@
+// Attachments: what exists, which meshes it shows, how it changes the weapon. Pure data + one resolver.
+import * as THREE from 'three';
+import { frame } from './rig.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+/** options: m = meshes, f = factors on the stats below, the rest is copied onto the weapon definition */
+const FINISH = [
+  { id: 'black', name: '黒', sw: '#26282a', note: '標準の黒' },
+  { id: 'tan', name: '砂色', sw: '#9a7f59', c: [[.225, .165, .105]], note: '乾いた土地向けの塗装' },
+  { id: 'green', name: '濃緑', sw: '#4d5838', c: [[.054, .062, .034]], note: '森林向けの塗装' },
+  { id: 'gray', name: '灰', sw: '#74797c', c: [[.165, .175, .182]], note: '市街地向けの塗装' },
+  { id: 'camo', name: '迷彩', sw: 'linear-gradient(120deg,#8a7650 0 34%,#4c5835 34% 67%,#43301f 67%)', c: [[.205, .160, .102], [.054, .062, .034], [.050, .033, .021]], note: '砂・緑・茶の3色' },
+  { id: 'winter', name: '雪', sw: 'linear-gradient(120deg,#dcdedd 0 40%,#9aa1a4 40% 70%,#5b6164 70%)', c: [[.60, .62, .62], [.30, .33, .35], [.10, .11, .12]], note: '白と灰の冬季迷彩' },
+];
+export const L_VERT = frame([1, .02, -.22], [.06, 1, .10], [.001, -.066, -.226], -1);
+const L_ANGLE = frame([-.30, .92, .06], [-.62, -.12, -.78], [0, -.014, -.236], -1);
+export const SLOTS = {
+  rifle: [
+    { id: 'optic', name: '照準器', o: [
+      { id: 'dot', name: 'ドットサイト', note: '素直で見やすい等倍の赤い点', m: ['r_dot', 'r_irons_dn'], lens: { kind: 0, y: .0725, z: -.066, r: [.0144, .0144], c: .0144, glass: [0, .0725, -.012, .0148, 0xb06a3a, .16] } },
+      { id: 'holo', name: 'ホロサイト', note: '窓が広く、輪と点で素早く狙える', f: { ads: .94 }, m: ['r_holo', 'r_irons_dn'], adsZ: -.115, vm: 34, lens: { kind: 1, y: .0726, z: .002, r: [.0166, .0140], c: .004, glass: [0, .0726, -.030, .0166, 0x6a7fb0, .10, .0140] } },
+      { id: 'scope', name: '3.5倍スコープ', note: '遠くの敵を拡大。構えは遅い', f: { ads: 1.28, spr: 1.12 }, m: ['r_scope', 'r_irons_dn'], adsZ: -.150, adsFov: 62, sens: .36, lens: { kind: 2, y: .0725, z: .0585, r: [.0164, .0164], c: .0164, fov: 7.4, glass: [0, .0725, -.156, .0150, 0x5a2f86, .96] } },
+      { id: 'iron', name: '照門と照星', note: '軽い。照準器なしの基本装備', f: { ads: .86, spr: .95 }, m: ['r_irons_up'], sightY: .0635, vm: 44 },
+    ] },
+    { id: 'muzzle', name: '銃口', o: [
+      { id: 'fh', name: '消炎器', note: '標準の装備', m: ['r_fh'] },
+      { id: 'brake', name: '制退器', note: '反動を減らすが、音が大きく遠くまで届く', f: { rec: .74, loud: 1.35 }, m: ['r_brake'], bore: -.522, flash: 1.25 },
+      { id: 'supp', name: '消音器', note: '敵に気づかれにくい。銃が長く重くなる', f: { rec: .90, loud: .26, ads: 1.10, dmg: .95 }, m: ['r_supp'], bore: -.612, quiet: true, flash: 0 },
+    ] },
+    { id: 'grip', name: '前方の握り', o: [
+      { id: 'stop', name: '指掛け', note: '標準の装備', m: ['r_stop'] },
+      { id: 'vert', name: '垂直グリップ', note: '連射の反動を抑えやすい', f: { rec: .82, ads: 1.06 }, m: ['r_vert'], L: L_VERT, hand: 'rifleV' },
+      { id: 'angled', name: '斜めグリップ', note: '構えが速い', f: { rec: .94, ads: .88 }, m: ['r_angled'], L: L_ANGLE },
+      { id: 'none', name: 'なし', note: 'わずかに軽い', f: { rec: 1.06, ads: .94 }, m: [] },
+    ] },
+    { id: 'mag', name: '弾倉', o: [
+      { id: '30', name: '30発', note: '標準の弾倉', mag: 'mag', cap: 30 },
+      { id: '20', name: '20発', note: '軽く、交換が速い', f: { rel: .86, ads: .94 }, mag: 'mag20', cap: 20 },
+      { id: '45', name: '45発', note: '長く撃てるが、少し重い', f: { rel: 1.12, ads: 1.07 }, mag: 'mag45', cap: 45 },
+      { id: '60', name: '60発ドラム', note: '大容量。重く、交換に時間がかかる', f: { rel: 1.38, ads: 1.18, rec: .95 }, mag: 'mag60', cap: 60 },
+    ] },
+    { id: 'rail', name: 'ライト・レーザー', o: [
+      { id: 'light', name: 'ライト', note: '暗い屋内を照らす', m: ['r_light'], light: true },
+      { id: 'laser', name: 'レーザー', note: '着弾点を緑の光で示し、腰だめが正確になる', f: { spr: .55 }, m: ['r_laser'], laser: V(-.003, .047, -.32) },
+      { id: 'none', name: 'なし', note: 'わずかに軽い', f: { ads: .96 }, m: [] },
+    ] },
+    { id: 'stock', name: '銃床', o: [
+      { id: 'std', name: '標準', note: '扱いやすい長さ', m: ['r_stock'] },
+      { id: 'heavy', name: '精密', note: '反動に強いが重い', f: { rec: .80, ads: 1.14 }, m: ['r_stock2'] },
+      { id: 'short', name: '短縮', note: '縮めて取り回しを優先', f: { rec: 1.18, ads: .84, spr: .92 }, m: ['r_stock'], stockZ: -.062 },
+    ] },
+    { id: 'finish', name: '塗装', o: FINISH },
+  ],
+  pistol: [
+    { id: 'optic', name: '照準器', o: [
+      { id: 'iron', name: '照門と照星', note: '標準の装備', m: [] },
+      { id: 'dot', name: '小型ドット', note: '赤い点を合わせるだけで狙える', f: { ads: 1.06 }, m: ['p_dot'], sightY: .0263, lens: { kind: 0, y: .0263, z: .0345, r: [.0115, .0081], c: .0034, slide: true, glass: [0, .0263, .0335, .0115, 0x6a7fb0, .12, .0081] } },
+    ] },
+    { id: 'muzzle', name: '銃口', o: [
+      { id: 'none', name: 'なし', note: '標準の装備', m: [] },
+      { id: 'supp', name: '消音器', note: '敵に気づかれにくい', f: { rec: .88, loud: .22, ads: 1.12, dmg: .95 }, m: ['p_supp'], bore: -.225, quiet: true, flash: 0 },
+    ] },
+    { id: 'mag', name: '弾倉', o: [
+      { id: '17', name: '17発', note: '標準の弾倉', mag: 'pmag', cap: 17 },
+      { id: '24', name: '24発', note: '底が伸びた大きめの弾倉', f: { rel: 1.08, ads: 1.04 }, mag: 'pmag24', cap: 24 },
+    ] },
+    { id: 'rail', name: 'ライト・レーザー', o: [
+      { id: 'none', name: 'なし', note: '軽い', m: [] },
+      { id: 'light', name: 'ライト', note: '暗い屋内を照らす', f: { ads: 1.04 }, m: ['p_light'], light: true },
+      { id: 'laser', name: 'レーザー', note: '着弾点を緑の光で示し、腰だめが正確になる', f: { spr: .6, ads: 1.03 }, m: ['p_laser'], laser: V(0, -.037, -.083) },
+    ] },
+    { id: 'finish', name: '塗装', o: FINISH },
+  ],
+};
+export const STANDARD = () => Object.fromEntries(Object.entries(SLOTS).map(([k, s]) => [k, Object.fromEntries(s.map(x => [x.id, x.o[0].id]))]));
+export const pick = (slot, id) => slot.o.find(o => o.id === id) || slot.o[0];
+/** drops anything unknown, so an old or damaged save can never break a weapon */
+export function clean(lo) { const r = STANDARD(); for (const k in SLOTS) for (const s of SLOTS[k]) r[k][s.id] = pick(s, lo?.[k]?.[s.id]).id; return r; }
+/** base definition + chosen parts -> the definition the game plays with */
+export function resolve(base, k, lo) {
+  const f = { rec: 1, spr: 1, ads: 1, rel: 1, loud: 1, dmg: 1 }, d = { ...base, meshes: [...base.core], lens: null, flash: 1, quiet: false, light: false, laser: null, stockZ: 0, sens: .62, hand: k }, mags = [];
+  for (const s of SLOTS[k]) {
+    const o = pick(s, lo[s.id]); for (const q in o.f || {}) f[q] *= o.f[q]; d.meshes.push(...(o.m || [])); for (const q of ['lens', 'flash', 'quiet', 'light', 'laser', 'stockZ', 'sens', 'hand', 'L', 'cap']) if (o[q] !== undefined) d[q] = o[q];
+    if (o.mag) mags.push(o.mag); if (o.bore) d.bore = V(0, 0, o.bore); if (s.id === 'finish') d.finish = o.c || null;
+    if (s.id === 'optic') { const y = o.sightY ?? o.lens?.y ?? -base.ads.y; d.ads = V(0, -y, o.adsZ ?? base.ads.z); if (o.vm) d.vmFov = [base.vmFov[0], o.vm]; if (o.adsFov) d.fov = o.adsFov; d.zero = y / (k === 'rifle' ? 60 : 30); }
+  }
+  d.magMesh = mags[0]; d.f = f; d.kick = base.kick.map(x => x * f.rec); d.push = base.push * (.35 + .65 * f.rec); d.rot = base.rot * f.rec; d.spread = base.spread * f.spr; d.reload = base.reload * f.rel; d.adsT = .20 * f.ads; d.dmg = base.dmg * f.dmg; d.loud = f.loud; return d;
+}
+/** 0..1 bars for the menus; longer is always better */
+export function stats(base, k, lo) { const f = resolve(base, k, lo).f, c = pick(SLOTS[k].find(s => s.id === 'mag'), lo.mag).cap, b = (v, lo_, hi) => Math.min(1, Math.max(.04, (hi - v) / (hi - lo_))); return [['反動の小ささ', b(f.rec, .35, 1.35)], ['腰だめの精度', b(f.spr, .4, 1.3)], ['構える速さ', b(f.ads, .55, 1.75)], ['弾倉交換の速さ', b(f.rel, .7, 1.5)], ['静かさ', b(f.loud, .1, 1.45)], ['装弾数', c / (k === 'rifle' ? 60 : 30), c + '発']]; }

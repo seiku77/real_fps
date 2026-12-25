@@ -1,17 +1,23 @@
 """Minimal GLB writer (numpy in, .glb out). prims: list of dicts(name, mat, attrs{NAME:array}, index)."""
 import json, struct
 import numpy as np
-CT = {np.dtype('float32'): 5126, np.dtype('uint32'): 5125, np.dtype('uint16'): 5123, np.dtype('uint8'): 5121}
+CT = {np.dtype('float32'): 5126, np.dtype('uint32'): 5125, np.dtype('uint16'): 5123, np.dtype('uint8'): 5121, np.dtype('int8'): 5120, np.dtype('int16'): 5122}
 TY = {1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'VEC4', 16: 'MAT4'}
+def compact(at):
+    """8-bit normals and masks, 16-bit UVs: a third less to download"""
+    at = dict(at); at['NORMAL'] = np.round(np.clip(at['NORMAL'], -1, 1) * 127).astype(np.int8); assert at['TEXCOORD_0'].min() >= 0 and at['TEXCOORD_0'].max() <= 1; at['TEXCOORD_0'] = np.round(at['TEXCOORD_0'] * 65535).astype(np.uint16)
+    if '_PAINT' in at: at['_PAINT'] = np.round(at['_PAINT'] * 127).astype(np.int8)
+    return at
 def write(path, prims, bones=None, extras=None):
     buf = bytearray(); views, acc, mats, meshes, nodes = [], [], [], [], []
     def push(a, target=None, normalized=False, mm=False):
-        a = np.ascontiguousarray(a)
+        a = np.ascontiguousarray(a); k = 1 if a.ndim == 1 else a.shape[1]; w = k * a.itemsize; raw = a
+        if target == 34962 and w % 4: raw = np.zeros((len(a), (w + 3) // 4 * 4 // a.itemsize), a.dtype); raw[:, :k] = a.reshape(len(a), k)  # vertex data must sit on 4-byte steps
         while len(buf) % 4: buf.append(0)
-        v = dict(buffer=0, byteOffset=len(buf), byteLength=a.nbytes)
+        v = dict(buffer=0, byteOffset=len(buf), byteLength=raw.nbytes)
         if target: v['target'] = target
-        buf.extend(a.tobytes()); views.append(v)
-        k = 1 if a.ndim == 1 else a.shape[1]
+        if raw is not a: v['byteStride'] = raw.shape[1] * a.itemsize
+        buf.extend(raw.tobytes()); views.append(v)
         d = dict(bufferView=len(views) - 1, componentType=CT[a.dtype], count=len(a), type=TY[k])
         if normalized: d['normalized'] = True
         if mm: d['min'] = a.min(0).tolist(); d['max'] = a.max(0).tolist()
@@ -40,6 +46,7 @@ def write(path, prims, bones=None, extras=None):
     j = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=roots)], nodes=nodes, meshes=meshes, accessors=acc, bufferViews=views,
              materials=[dict(name=m, pbrMetallicRoughness={}) for m in mats], buffers=[dict(byteLength=len(buf))])
     if bones: j['skins'] = [dict(joints=list(range(len(bones))), inverseBindMatrices=skin)]
+    if any(a.dtype == np.int8 for p in prims for a in p['attrs'].values()): j['extensionsUsed'] = j['extensionsRequired'] = ['KHR_mesh_quantization']
     if extras: j['extras'] = extras
     js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); buf += b'\0' * (-len(buf) % 4)
     with open(path, 'wb') as f:
