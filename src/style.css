@@ -55,6 +55,14 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline:2px so
 .sheet dt { font-weight:700 } .sheet dd { color:#d6d2c5 }
 .sheet button { margin-top:20px }
 
+.sheet.wide > div { width:min(1080px,100%); padding:0 } .sheet.wide header { position:sticky; top:0; z-index:1; background:#151916; display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; padding:22px 28px 12px } .sheet.wide h2 { margin:0 } .sheet.wide header button { margin:0; padding:9px 15px; min-height:44px; font-size:15px } .sheet.wide header > button { margin-left:auto }
+#m-diff { display:flex; gap:6px } #m-diff button { background:#2b322c } #m-diff button[aria-pressed=true] { background:var(--ink); color:#15180f }
+#m-list { padding:0 28px 26px } #m-list h3 { margin:14px 0 6px } #m-list .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:8px }
+#m-list button { margin:0; display:grid; grid-template-columns:1fr auto; gap:3px 10px; align-content:start; padding:13px 16px 14px; background:#252b26 } #m-list button:hover { background:#3d463d } #m-list b { font-size:18px } #m-list em { font-style:normal; font-size:13px; font-weight:600; color:var(--amber); font-variant-numeric:tabular-nums; line-height:22px } #m-list span { grid-column:1/-1; font-size:13.5px; line-height:1.55; font-weight:500; color:#d0ccbe }
+@media (max-width:600px) { .sheet.wide { padding:0 } .sheet.wide > div { height:100%; border-radius:0 } .sheet.wide header { padding:14px 16px 10px; gap:8px } .sheet.wide h2 { font-size:22px } .sheet.wide header > button { order:-1 } .sheet.wide header h2 { order:-2 } #m-diff { flex-basis:100% } #m-diff button { flex:1; text-align:center; padding:8px 4px } #m-list { padding:0 16px 20px } }
+
+#hud.bare > :not(.msg):not(.hint) { display:none }
+.ways i { position:absolute; width:26px; height:26px; filter:drop-shadow(0 0 3px rgba(0,0,0,.85)) } .ways i::before { content:""; position:absolute; inset:0; background:currentColor; clip-path:polygon(35% 12%,92% 50%,35% 88%,50% 50%) }
 #hud { position:fixed; inset:0; pointer-events:none; text-shadow:0 1px 4px rgba(0,0,0,.75) }
 .obj { position:absolute; left:max(24px,env(safe-area-inset-left)); top:max(20px,env(safe-area-inset-top)); display:flex; flex-direction:column; line-height:1.35 }
 .obj b { font-size:20px; font-variant-numeric:tabular-nums } .obj span { font-size:14px; color:#e2ddcf; font-variant-numeric:tabular-nums }

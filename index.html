@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>第七廃工廠</title>
-<meta name="claude:search" content="ブラウザで遊べるリアルな一人称視点の射撃ゲーム。廃工場で敵部隊と戦う作戦モードと、90秒の射撃訓練。PC・スマートフォン・VRヘッドセット対応。FPS shooter, WebXR VR, Three.js.">
+<meta name="claude:search" content="ブラウザで遊べるリアルな一人称視点の射撃ゲーム。拠点制圧、爆弾解除、夜間潜入、狙撃手対決など14のモード。PC・スマートフォン・VRヘッドセット対応。FPS shooter, WebXR VR, Three.js.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0c0e0d">
 <link rel="stylesheet" href="src/style.css">
@@ -18,6 +18,7 @@
   <div id="h-dirs" class="dirs"></div>
   <div id="h-cross" class="cross"><i></i><i></i><i></i><i></i></div>
   <div id="h-hit" class="hit" style="opacity:0"><i></i><i></i><i></i><i></i></div>
+  <div id="h-ways" class="ways"></div>
   <div id="h-scope" class="scope" hidden></div>
   <div id="h-msg" class="msg"></div>
   <div id="h-hint" class="hint"></div>
@@ -32,9 +33,7 @@
   <p class="lead">日没前、封鎖された工場に武装勢力が残っている。一人で入り、敷地を取り戻す。</p>
   <nav>
     <button id="b-ops" class="go">作戦開始</button>
-    <button id="b-snipe">狙撃任務</button>
-    <button id="b-range">射撃訓練</button>
-    <button id="b-long">長距離射場</button>
+    <button id="b-modes" data-open="s-modes">モード選択</button>
     <button id="b-custom">武器とカスタマイズ</button>
     <button id="b-vr" disabled>VRで入る</button>
     <button data-open="s-set">設定</button>
@@ -52,6 +51,10 @@
   <footer><div id="c-stats"></div><div class="act"><button id="c-done" class="go">決定</button><button id="c-std">標準に戻す</button></div></footer>
 </div></main>
 
+<section id="s-modes" class="sheet wide" hidden role="dialog" aria-label="モード選択"><div>
+  <header><h2>モード選択</h2><div id="m-diff" role="group" aria-label="難易度"><button data-d="easy">やさしい</button><button data-d="normal">ふつう</button><button data-d="hard">むずかしい</button></div><button data-close>閉じる</button></header>
+  <div id="m-list"></div></div></section>
+
 <section id="s-set" class="sheet" hidden role="dialog" aria-label="設定"><div>
   <h2>設定</h2>
   <label>難易度<select data-set="diff"><option value="easy">やさしい</option><option value="normal">ふつう</option><option value="hard">むずかしい</option></select></label>
@@ -68,7 +71,9 @@
   <h2>操作方法</h2>
   <h3>キーボードとマウス</h3>
   <dl><dt>W A S D</dt><dd>移動</dd><dt>Shift</dt><dd>走る</dd><dt>C / Ctrl</dt><dd>屈む</dd><dt>Space</dt><dd>跳ぶ</dd><dt>Q / E</dt><dd>左右に身を乗り出す</dd><dt>左クリック</dt><dd>射撃</dd><dt>右クリック</dt><dd>照準器で狙う</dd><dt>R</dt><dd>装填（Kar98kの1発ずつの装填は、射撃で中断できる）</dd><dt>B</dt><dd>連射と単射の切り替え</dd><dt>1 / 2 / ホイール</dt><dd>武器の切り替え</dd><dt>G</dt><dd>手榴弾</dd><dt>F</dt><dd>ライト・レーザーの入り切り</dd><dt>Esc</dt><dd>一時停止</dd></dl>
-  <h3>狙撃任務と長距離射場</h3>
+  <h3>モードごとの操作</h3>
+  <dl><dt>爆弾解除・拠点制圧</dt><dd>印の場所へ行く。爆弾は、そばで止まっていると解除が進む。拠点は、円の中に敵がいない間だけ確保が進む</dd><dt>夜のモード</dt><dd>F（VRはY、スマートフォンは「ライト」）で、どの銃でも灯りを点けられる。点けると遠くから見つかる</dd><dt>夜間潜入</dt><dd>屈んでゆっくり歩くと見つかりにくい。消音器は自動で付く</dd></dl>
+  <h3>谷のモードと長距離射場</h3>
   <dl><dt>右クリック</dt><dd>スコープをのぞく</dd><dt>ホイール</dt><dd>倍率（5〜25倍）</dd><dt>T</dt><dd>距離を測り、照準をその距離に合わせる</dd><dt>Z / X</dt><dd>照準距離を10mずつ変える</dd><dt>Shift</dt><dd>息を止めて揺れを抑える（約6秒）</dd><dt>C / Ctrl</dt><dd>土のうの陰に隠れる</dd><dt>風</dt><dd>表示された向きと強さの分、弾が流れる。「風補正」の目盛り分だけ、その方向へずらして撃つ</dd><dt>VR</dt><dd>スコープをのぞきながら、右スティック上下で倍率、左スティック上下で照準距離、左トリガーで測距</dd><dt>スマートフォン</dt><dd>「狙う」の間は、武器が倍率、ライトが測距、跳ぶが息止めになる</dd></dl>
   <h3>VR</h3>
   <dl><dt>右トリガー</dt><dd>射撃</dd><dt>左グリップ</dt><dd>近くの物をつかむ。銃身に添えれば両手で構える。弾倉は引き抜き、腰から次の弾倉やクリップを取って銃に差し込む。スライドやハンドルは引いて離す</dd><dt>右グリップ</dt><dd>左手で銃を支えたまま握ると、右手がボルトをつかむ。起こして引き、押して倒す（ボルトは左手でも動かせる）</dd><dt>B</dt><dd>弾倉を落とす・ボルトを開く</dd><dt>A</dt><dd>武器の切り替え。初弾の装填とボルト操作の代わりにもなる</dd><dt>X / Y</dt><dd>連射と単射 / ライト・レーザー</dd><dt>左のメニューボタン</dt><dd>メニューを開く・閉じる（Yの長押しでも開く）</dd><dt>左トリガー</dt><dd>手榴弾を持ち、腕を振って離す</dd><dt>左スティック</dt><dd>移動、押し込みで走る</dd><dt>右スティック</dt><dd>向きを変える、押し込みで屈む</dd></dl>

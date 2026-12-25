@@ -44,9 +44,12 @@ export class Level {
     for (let f = 0; f < 6; f++) { let r = 0, g = 0, B = 0; for (let c = 0; c < 8; c++) { const w = (c & 1 ? a : 1 - a) * (c & 2 ? b : 1 - b) * (c & 4 ? fz : 1 - fz); if (w < 1e-4) continue; const i = (((k + (c >> 2)) * ny + iy + ((c >> 1) & 1)) * nx + ix + (c & 1)) * 18 + f * 3; r += this.probe[i] * w; g += this.probe[i + 1] * w; B += this.probe[i + 2] * w; } out[f].set(r, g, B); } return out;
   }
   addSky(scene, tex) {
-    const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: tex }, uSunDir: G.uSunDir, uCap: G.uCap }, vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; gl_Position.z=p.w*.99999; }', fragmentShader: `varying vec3 d; uniform sampler2D t; uniform vec3 uSunDir; uniform float uCap;
-      void main(){ vec3 n=normalize(d); vec2 uv=vec2(atan(n.z,n.x)*.15915494+.5, acos(clamp(n.y,-1.,1.))*.31830989/.5625); vec3 c=textureGrad(t,vec2(uv.x,min(uv.y,.999)),vec2(0),vec2(0)).rgb; float L=dot(c,vec3(.33)); c=c*(.72+1.5*L*L); float s=max(dot(n,uSunDir),0.); c+=vec3(1.,.88,.68)*(pow(s,900.)*14.+smoothstep(.99988,.99996,s)*260.+pow(s,60.)*.5);
-      float h=exp(-max(n.y,0.)*9.); c=mix(c, vec3(.36,.41,.47)*.95+vec3(1.,.80,.55)*pow(s,6.)*.35, h*.42); gl_FragColor=vec4(c,uCap>.5?300.:1.);
+    const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: tex }, uSunDir: G.uSunDir, uCap: G.uCap, uNight: G.uNight }, vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; gl_Position.z=p.w*.99999; }', fragmentShader: `varying vec3 d; uniform sampler2D t; uniform vec3 uSunDir; uniform float uCap, uNight; float hs(vec3 p){ p=fract(p*vec3(.1031,.1130,.1370)); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
+      vec3 night(vec3 n, float L, float s){ vec3 c=mix(vec3(.010,.015,.030),vec3(.030,.044,.072),smoothstep(.15,1.,L))+vec3(.022,.030,.046)*exp(-max(n.y,0.)*7.);
+        vec3 q=n*150., i=floor(q); float r=hs(i), m=smoothstep(.55,.15,L); if(r>.982){ vec3 o=vec3(hs(i+3.1),hs(i+7.7),hs(i+11.3))*.6+.2; float d=length(q-i-o); c+=vec3(.80,.90,1.)*smoothstep(.17,.02,d)*(r-.982)*95.*m*smoothstep(.0,.25,n.y); }
+        return c+vec3(.62,.74,.95)*(pow(s,500.)*.22+pow(s,24.)*.030)+vec3(1.,.97,.90)*3.4*smoothstep(.99984,.99989,s); }
+      void main(){ vec3 n=normalize(d); vec2 uv=vec2(atan(n.z,n.x)*.15915494+.5, acos(clamp(n.y,-1.,1.))*.31830989/.5625); vec3 c=textureGrad(t,vec2(uv.x,min(uv.y,.999)),vec2(0),vec2(0)).rgb; float L=dot(c,vec3(.33)); c=c*(.72+1.5*L*L); float s=max(dot(n,uSunDir),0.); if(uNight>.5){ gl_FragColor=vec4(night(n,L,s),uCap>.5?300.:1.); } else { c+=vec3(1.,.88,.68)*(pow(s,900.)*14.+smoothstep(.99988,.99996,s)*260.+pow(s,60.)*.5);
+      float h=exp(-max(n.y,0.)*9.); c=mix(c, vec3(.36,.41,.47)*.95+vec3(1.,.80,.55)*pow(s,6.)*.35, h*.42); gl_FragColor=vec4(c,uCap>.5?300.:1.); }
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });

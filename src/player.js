@@ -17,7 +17,7 @@ export class Player {
   /** view climb from a shot; part of it stays and must be pulled back down by hand */
   recoil(d, ads) { const k = ads ? .82 : 1, c = this.crouched ? .8 : 1; this.recVP += d.kick[0] * 21 * k * c * (.85 + Math.random() * .3); this.recVY += (Math.random() * 2 - .85) * d.kick[1] * 19 * k * c; this.shake = Math.min(1, this.shake + .10); }
   damage(n, v, owner) {
-    if (this.dead || this.g.state !== 'play') return; this.hp -= n; this.lastHit = this.g.time; this.shake = Math.min(1.4, this.shake + .5); this.recVP += (Math.random() - .3) * .5; this.recVY += (Math.random() - .5) * .6;
+    if (this.dead || this.g.state !== 'play') return; n *= this.g.hurtK; this.hp -= n; this.lastHit = this.g.time; this.shake = Math.min(1.4, this.shake + .5); this.recVP += (Math.random() - .3) * .5; this.recVY += (Math.random() - .5) * .6;
     this.g.audio.play('flesh*', { gain: .9 }); if (Math.random() < .5) this.g.audio.play('hurt*', { gain: .7, rate: .95 }); this.g.onHurt(n, v, owner);
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.deadT = 0; this.g.onDeath(); }
   }
@@ -25,7 +25,7 @@ export class Player {
   update(dt, i, vr) {
     const L = this.g.level; this.shake *= Math.exp(-dt * 6); this.supp = Math.max(0, this.supp - dt * .55);
     if (this.dead) { this.deadT += dt; if (!vr) this.deathCam(dt); return; }
-    if (this.g.time - this.lastHit > 5 && this.hp < 100) this.hp = Math.min(100, this.hp + dt * 14);
+    if (this.g.time - this.lastHit > 5 && this.hp < 100) this.hp = Math.min(100, this.hp + dt * this.g.regen);
     if (this.hp < 38 && (this.beat -= dt) < 0) { this.beat = .82; this.g.audio.play('heart', { gain: .9 * (1 - this.hp / 38) + .25, vary: 0, wet: 0 }); }
     if (!vr) { this.yaw -= i.dx; this.pitch = clamp(this.pitch - i.dy, -1.5, 1.5); this.dx = lerp(this.dx, i.dx / Math.max(dt, .004) * .016, .5); this.dy = lerp(this.dy, i.dy / Math.max(dt, .004) * .016, .5); }
     // stance
