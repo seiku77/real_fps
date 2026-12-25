@@ -11,9 +11,9 @@ export async function stack(names, end, N, { srgb = false, an = 8 } = {}) {
 }
 /** reads one layer twice, at places that slow noise picks, so that nothing repeats; near the eye the relief shifts with the view. n: normal x, normal y, height */
 export const SCAN = near => /* glsl */`uniform sampler2DArray tScC, tScN; vec2 gDx, gDy; vec3 gPv; float gKn;
-  void scan(float L, vec2 w, float s, float deep, out vec3 c, out vec3 n){ vec2 u=w*s, dx=gDx*s, dy=gDy*s; float k=gKn*9., i=floor(k), f=fract(k); vec2 A=u+sin(vec2(3.1,7.3)*i), B=u+sin(vec2(3.1,7.3)*(i+1.)); f=smoothstep(.25,.75,f);
-    ${near ? 'if(gPv.z>.01){ vec2 pv=gPv.xy*deep*s*gPv.z; vec2 a0=A, b0=B; for(int q=0;q<3;q++){ A=a0+pv*(textureGrad(tScN,vec3(A,L),dx,dy).b-.6); B=b0+pv*(textureGrad(tScN,vec3(B,L),dx,dy).b-.6); } }' : ''}
-    vec3 na=textureGrad(tScN,vec3(A,L),dx,dy).rgb, nb=textureGrad(tScN,vec3(B,L),dx,dy).rgb; f=smoothstep(.0,1.,clamp(f+(nb.b-na.b)*(1.-abs(2.*f-1.))*1.2,0.,1.)); c=mix(textureGrad(tScC,vec3(A,L),dx,dy).rgb,textureGrad(tScC,vec3(B,L),dx,dy).rgb,f); n=mix(na,nb,f); n.xy=n.xy*2.-1.; }
+  void scan(float L, vec2 w, float s, float deep, out vec3 c, out vec3 n){ vec2 u=w*s, dx=gDx*s, dy=gDy*s; float k=gKn*9., i=floor(k), f=fract(k); vec2 A=u+sin(vec2(3.1,7.3)*i), B=u+sin(vec2(3.1,7.3)*(i+1.)); f=smoothstep(.36,.64,f); /* most of the ground needs only one of the two */ if(f>.5){ vec2 t=A; A=B; B=t; f=1.-f; }
+    ${near ? 'if(gPv.z>.01){ vec2 pv=gPv.xy*deep*s*gPv.z; vec2 a0=A; for(int q=0;q<2;q++) A=a0+pv*(textureGrad(tScN,vec3(A,L),dx,dy).b-.6); if(f>.004){ a0=B; for(int q=0;q<2;q++) B=a0+pv*(textureGrad(tScN,vec3(B,L),dx,dy).b-.6); } }' : ''}
+    n=textureGrad(tScN,vec3(A,L),dx,dy).rgb; c=textureGrad(tScC,vec3(A,L),dx,dy).rgb; if(f>.004){ vec3 nb=textureGrad(tScN,vec3(B,L),dx,dy).rgb; f=smoothstep(.0,1.,clamp(f+(nb.b-n.b)*(1.-abs(2.*f-1.))*1.2,0.,1.)); c=mix(c,textureGrad(tScC,vec3(B,L),dx,dy).rgb,f); n=mix(n,nb,f); } n.xy=n.xy*2.-1.; }
   float over(float t, float under, float top){ return smoothstep(-.16,.16,(t-.5)*1.7+(top-under)*.9*(1.-abs(2.*t-1.))); }\n`;
 
 let stones; // geometry is shared by both fields
