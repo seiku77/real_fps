@@ -2,8 +2,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshBVH, SAH } from 'three-mesh-bvh';
-import { G, patchLevel, patchDyn, ambUniform } from './gfx.js';
+import { G, patchDyn, ambUniform } from './gfx.js';
+import { surfaces } from './surface.js';
+import { Litter } from './litter.js';
 export const HALF = 34;
+/** columns of blades.jpg */
+const FRESH = [3, 4, 5], DRY = [2, 6, 7];
 const REP = THREE.RepeatWrapping;
 export class Assets {
   constructor(renderer, onProgress) { this.max = renderer.capabilities.getMaxAnisotropy(); this.done = 0; this.total = 0; this.cb = onProgress; this.gl = new GLTFLoader(); this.cache = {}; }
@@ -14,30 +18,33 @@ export class Assets {
   bin(name) { return this.track(fetch('assets/' + name).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); })); }
   json(name) { return this.track(fetch('assets/' + name).then(r => r.json())); }
   glb(name) { return this.track(this.gl.loadAsync('assets/' + name)); }
-  async set(n) { const [map, normalMap, roughnessMap] = await Promise.all([this.tex(`tex/${n}_c.jpg`, { srgb: true }), this.tex(`tex/${n}_n.jpg`), this.tex(`tex/${n}_o.jpg`)]); return { map, normalMap, roughnessMap }; }
+async set(n, dir = 'tex') { const [map, normalMap, roughnessMap] = await Promise.all([this.tex(`${dir}/${n}_c.jpg`, { srgb: true }), this.tex(`${dir}/${n}_n.jpg`), this.tex(`${dir}/${n}_o.jpg`)]); return { map, normalMap, roughnessMap }; }
 }
 export class Level {
   posts = []; // round things that stand in the way for a while
-  async load(A, gfx) {
-    const { scene, renderer } = gfx; const sets = ['conc', 'floor', 'brick', 'paint', 'rust', 'corr', 'wood', 'fabric'];
-    const [glb, col, meta, probes, env, sky, ind, sun, noise, mask, grass, dC, dN, aC, aN, fl, ...S] = await Promise.all([A.glb('level.glb'), A.bin('level_col.bin'), A.json('level.json'), A.bin('probes.bin'), A.bin('env.bin'), A.tex('sky.jpg', { srgb: true, rep: false, mip: false }), A.tex('lm_ind.webp', { rep: false }), A.tex('lm_sun.webp', { rep: false }), A.tex('tex/noise.png'), A.tex('ground_mask.png', { rep: false }), A.bin('grass.bin'), A.tex('tex/dirt_c.jpg', { srgb: true }), A.tex('tex/dirt_n.jpg'), A.tex('tex/asphalt_c.jpg', { srgb: true }), A.tex('tex/asphalt_n.jpg'), A.set('floor'), ...sets.map(n => A.set(n))]);
+  /** the plain pictures that the valley, the beaches and the drones use, fetched with the first of them */
+  legacy(A) { return this.oldP ??= (async () => { const n = ['conc', 'floor', 'brick', 'paint', 'rust', 'corr', 'wood', 'fabric'], [map, normalMap, ...S] = await Promise.all([A.tex('tex/dirt_c.jpg', { srgb: true }), A.tex('tex/dirt_n.jpg'), ...n.map(k => A.set(k))]); this.old = { ground: { map, normalMap } }; n.forEach((k, i) => { this.old[k] = S[i]; }); return this.old; })().catch(e => { this.oldP = null; throw e; }); }
+  async load(A, gfx, lite) {
+    const { scene, renderer } = gfx;
+    const [glb, col, meta, probes, env, sky, ind, sun, noise, mask, grass, M, litter] = await Promise.all([A.glb('level.glb'), A.bin('level_col.bin'), A.json('level.json'), A.bin('probes.bin'), A.bin('env.bin'), A.tex('sky.jpg', { srgb: true, rep: false, mip: false }), A.tex('lm_ind.webp', { rep: false }), A.tex('lm_sun.webp', { rep: false }), A.tex('tex/noise.png'), A.tex('ground_mask.png', { rep: false }), A.bin('grass.bin'), surfaces(A, lite), new Litter().load(A, lite)]);
     G.tNoise.value = noise; G.tLmInd.value = ind; G.tLmSun.value = sun; G.uSunDir.value.fromArray(meta.sun);
     // environment (sun removed) for reflections
     const et = new THREE.DataTexture(new Uint16Array(256 * 128 * 4), 256, 128, THREE.RGBAFormat, THREE.HalfFloatType), src = new Uint16Array(env); for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) { const a = ((127 - y) * 256 + x) * 3, b = (y * 256 + x) * 4; et.image.data[b] = src[a]; et.image.data[b + 1] = src[a + 1]; et.image.data[b + 2] = src[a + 2]; et.image.data[b + 3] = 15360; }
     et.mapping = THREE.EquirectangularReflectionMapping; et.magFilter = et.minFilter = THREE.LinearFilter; et.needsUpdate = true; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(et).texture; pm.dispose(); et.dispose();
-    const mats = {}; sets.forEach((n, i) => { const s = S[i]; mats[n] = patchLevel(new THREE.MeshStandardMaterial({ ...s, roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1, 1) }), { tint: n === 'paint' || n === 'rust' || n === 'corr', grime: n === 'fabric' || n === 'wood' ? .5 : 1 }); });
-    mats.ground = patchLevel(new THREE.MeshStandardMaterial({ map: dC, normalMap: dN, roughness: 1, metalness: 0 }), { ground: true, uniforms: { tMask: { value: mask }, tC1: { value: aC }, tN1: { value: aN }, tC2: { value: fl.map }, tN2: { value: fl.normalMap } } });
+    const mats = M(mask);
     const amb = ambUniform(); mats.glass = patchDyn(new THREE.MeshStandardMaterial({ color: 0x8a9488, roughness: .12, metalness: 0, transparent: true, opacity: .30, side: THREE.DoubleSide, depthWrite: false }), { amb });
     this.group = new THREE.Group(); const geos = [];
     glb.scene.updateMatrixWorld(true); const list = []; glb.scene.traverse(o => o.isMesh && list.push(o));
     for (const o of list) { const g = o.geometry, n = o.material.name; if (g.attributes.uv1) { g.setAttribute('uv1_', g.attributes.uv1); g.deleteAttribute('uv1'); } const m = new THREE.Mesh(g, mats[n]); m.name = o.name; m.receiveShadow = n !== 'glass'; m.matrixAutoUpdate = false; if (n === 'glass') m.renderOrder = 5; else geos.push(g); this.group.add(m); }
     scene.add(this.group); this.mats = mats; this.geos = geos;
     // collision
-    this.surf = meta.surf; const nt = meta.tris, pos = new Float32Array(col, 0, nt * 9), ids = new Uint8Array(col, nt * 36, nt); const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); cg.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: nt * 3 }, (_, i) => i), 1)); this.colGeo = cg; this.triSurf = ids; this.bvh = new MeshBVH(cg, { strategy: SAH, targetLeafSize: 8 });
+    this.surf = meta.surf; const nt = meta.tris, tree = (pos, ids) => { const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); cg.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: pos.length / 3 }, (_, i) => i), 1)); this.colGeo = cg; this.triSurf = ids; this.bvh = new MeshBVH(cg, { strategy: SAH, targetLeafSize: 8 }); }, p0 = new Float32Array(col, 0, nt * 9), i0 = new Uint8Array(col, nt * 36, nt); tree(p0, i0);
+    // things left against the walls find their place on the bare level and then belong to it
+    { const T = Litter.triangles(litter.place(this)), p1 = new Float32Array(p0.length + T.pos.length), i1 = new Uint8Array(nt + T.surf.length); p1.set(p0); p1.set(T.pos, p0.length); i1.set(i0); i1.set(T.surf.map(n => this.surf.indexOf(n)), nt); tree(p1, i1); }
     // probes
     this.pr = meta.probes; const h = new Uint16Array(probes); this.probe = new Float32Array(h.length); for (let i = 0; i < h.length; i++) this.probe[i] = THREE.DataUtils.fromHalfFloat(h[i]);
     this.sampleAmb(new THREE.Vector3(-16, 4, -16), amb.value);
-    this.addSky(scene, sky); gfx.skyTex = sky; this.addGrass(scene, new Float32Array(grass)); this.addScatter(scene); this.buildNav();
+    this.addSky(scene, sky); gfx.skyTex = sky; this.addGrass(scene, new Float32Array(grass), litter.blades); this.addScatter(scene); this.litter = litter; litter.build(this, scene); this.buildNav();
   }
   /** trilinear ambient-cube lookup into 6 Vector3 */
   sampleAmb(p, out) {
@@ -56,12 +63,14 @@ export class Level {
       }` });
     const s = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), m); s.frustumCulled = false; s.renderOrder = 2; this.sky = s; scene.add(s);
   }
-  addGrass(scene, a) {
+  addGrass(scene, a, blades) {
     const n = a.length / 6, pos = [], nor = [], uv = [], col = [], idx = []; const R = (s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, (s >>> 0) / 4294967296))(5);
     for (let b = 0; b < 26; b++) { const low = b > 17, t = R() * 6.28, r = R() * (low ? .20 : .12), x = Math.cos(t) * r, z = Math.sin(t) * r, h = low ? .015 + R() * .05 : .09 + R() * .25, l = low ? .12 + R() * .16 : .04 + R() * .15, d = R() * 6.28, w = .0026 + R() * .0036, dx = Math.cos(d), dz = Math.sin(d), i0 = pos.length / 3, dry = low ? .8 + R() * .5 : R(), tw = (R() - .5) * 1.6; for (let k = 0; k < 4; k++) { const f = k / 3, W = w * (1 - f * f * .92), cx = x + dx * l * f * f, cz = z + dz * l * f * f, y = h * (low ? Math.sin(f * 2.6) : f * (1.12 - .22 * f)), ax = -dz * Math.cos(tw * f) + dx * Math.sin(tw * f), az = dx * Math.cos(tw * f) + dz * Math.sin(tw * f); for (const s of [-1, 1]) { pos.push(cx + ax * W * s, y, cz + az * W * s); nor.push(dx * .5 + ax * s * .35, .7, dz * .5 + az * s * .35); uv.push(s * .5 + .5, low ? f * .2 : f); const g = (.38 + .62 * f); col.push((.25 + .17 * dry) * g, (.25 + .08 * dry) * g, (.095 + .10 * dry) * g); } if (k < 3) { const q = i0 + k * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } }
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    const amb = ambUniform(); this.sampleAmb(new THREE.Vector3(0, 1, 10), amb.value); const mat = patchDyn(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }), { amb, grass: true });
-    this.grass = []; const cells = new Map(); for (let i = 0; i < n; i++) { const k = Math.floor((a[i * 6] + 36) / 18) + 4 * Math.floor((a[i * 6 + 1] + 36) / 18); (cells.get(k) ?? cells.set(k, []).get(k)).push(i); }
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); this.tuft = g.clone(); /* plain blades for the valley */
+    // here every blade shows a scanned one: some green, some dry
+    { const u = g.attributes.uv, c = g.attributes.color; for (let b = 0; b < 26; b++) { const dry = (c.getX(b * 8 + 7) / c.getY(b * 8 + 7) - 1) * 3.4, k = DRY[dry > .62 ? b % DRY.length : -1] ?? FRESH[b % FRESH.length]; for (let i = b * 8; i < b * 8 + 8; i++) { const f = u.getY(i), v = (.40 + .60 * f) * 1.25; u.setX(i, (k + .12 + .76 * u.getX(i)) / 8); c.setXYZ(i, v * 1.02, v * .92, v * .80); } } blades.wrapT = REP; blades.repeat.y = -.8; blades.offset.y = 1; }
+    const amb = ambUniform(); this.sampleAmb(new THREE.Vector3(0, 1, 10), amb.value); const mat = patchDyn(new THREE.MeshStandardMaterial({ map: blades, vertexColors: true, roughness: .8, side: THREE.DoubleSide }), { amb, grass: true });
+    this.grass = []; const cells = new Map(); const up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(); for (let i = 0; i < n; i++) { if (this.ray(at.set(a[i * 6], .2, a[i * 6 + 1]), up, 2.8)) continue; /* nothing grows inside a container */ const k = Math.floor((a[i * 6] + 36) / 18) + 4 * Math.floor((a[i * 6 + 1] + 36) / 18); (cells.get(k) ?? cells.set(k, []).get(k)).push(i); }
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
     for (const l of cells.values()) { const gg = g.clone(), lit = new Float32Array(l.length * 2), im = new THREE.InstancedMesh(gg, mat, l.length); l.forEach((i, j) => { const o = i * 6, s = a[o + 3]; M.compose(new THREE.Vector3(a[o], -.01, a[o + 1]), Q.setFromAxisAngle(Y, a[o + 2]), new THREE.Vector3(s, s * (.8 + (i % 7) * .07), s)); im.setMatrixAt(j, M); const gr = ((i * 7919) % 97) / 97; im.setColorAt(j, _c.setRGB(1.12 - gr * .45, 1.05 - gr * .12, 1 - gr * .35)); lit[j * 2] = a[o + 4]; lit[j * 2 + 1] = a[o + 5]; }); gg.setAttribute('aLit', new THREE.InstancedBufferAttribute(lit, 2)); im.computeBoundingSphere(); im.receiveShadow = true; this.grass.push(im); scene.add(im); }
   }
@@ -90,7 +99,7 @@ export class Level {
     }
   }
   /** hide small things that are too far to see; thin everything out on slow devices */
-  cull(p, lite) { for (const m of this.scatter) { const u = m.userData, d = Math.hypot(p.x - u.x, p.z - u.z) - 8; m.visible = d < u.far * (lite ? .6 : 1); m.count = lite ? Math.ceil(u.n * .5) : u.n; } for (const m of this.grass) { m.userData.n ??= m.count; m.count = lite ? Math.ceil(m.userData.n * .45) : m.userData.n; } }
+  cull(p, lite) { this.litter.cull(p, lite); for (const m of this.scatter) { const u = m.userData, d = Math.hypot(p.x - u.x, p.z - u.z) - 8; m.visible = d < u.far * (lite ? .6 : 1); m.count = lite ? Math.ceil(u.n * .5) : u.n; } for (const m of this.grass) { m.userData.n ??= m.count; m.count = lite ? Math.ceil(m.userData.n * .45) : m.userData.n; } }
   // ---------- queries
   ray(o, d, far, hit = {}) { _ray.origin.copy(o); _ray.direction.copy(d); const h = this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far); if (!h) return null; hit.distance = h.distance; hit.point = h.point; hit.normal = h.face.normal; if (hit.normal.dot(d) > 0) hit.normal = hit.normal.clone().negate(); const s = this.surf[this.triSurf[h.faceIndex]]; hit.surf = ({ conc: 'stone', floor: 'stone', brick: 'stone', ground: 'ground', paint: 'metal', rust: 'metal', corr: 'metal', wood: 'wood', fabric: 'soft', nofabric: 'soft', none: 'wood' })[s] || 'stone'; hit.raw = s; if (s === 'ground') hit.surf = this.isHard(h.point.x, h.point.z) ? 'stone' : 'dirt'; return hit; }
   blocked(a, b) { const d = _v1.subVectors(b, a), l = d.length(); if (l < 1e-3) return false; _ray.origin.copy(a); _ray.direction.copy(d.divideScalar(l)); return !!this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, l - .02); }

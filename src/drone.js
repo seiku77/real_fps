@@ -10,7 +10,7 @@ const { clamp, lerp } = THREE.MathUtils, t1 = V(), t2 = V(), t3 = V(), q1 = new 
 /** models, fetched the first time one of these modes is chosen */
 export class Hangar {
   async load(A, g) {
-    this.g = g; const glb = await A.glb('drone.glb'), Y = g.yard.mats; this.parts = {}; for (const o of glb.scene.getObjectsByProperty('isMesh', true)) { const [n, m] = o.name.split('-'); (this.parts[n] ??= []).push([o.geometry, m]); } this.set = n => ({ map: Y[n].map, normalMap: Y[n].normalMap, roughnessMap: Y[n].roughnessMap });
+    this.g = g; const [glb, Y] = await Promise.all([A.glb('drone.glb'), g.yard.legacy(A)]); this.parts = {}; for (const o of glb.scene.getObjectsByProperty('isMesh', true)) { const [n, m] = o.name.split('-'); (this.parts[n] ??= []).push([o.geometry, m]); } this.set = n => ({ map: Y[n].map, normalMap: Y[n].normalMap, roughnessMap: Y[n].roughnessMap });
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(20,20,22,.5)'); q.addColorStop(.75, 'rgba(24,24,26,.30)'); q.addColorStop(.94, 'rgba(40,40,42,.42)'); q.addColorStop(1, 'rgba(40,40,42,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); this.disc = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: .8 }); this.discG = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); return this;
   }
   mats(amb, k = 1) { const l = {}; return n => l[n] ??= patchDyn(new THREE.MeshStandardMaterial({ ...this.set(n), color: new THREE.Color(k, k, k), roughness: 1, metalness: 0 }), { amb, ao: true, mod: PLAIN(), key: 'plain' }); }

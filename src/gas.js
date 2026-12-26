@@ -17,7 +17,7 @@ class Cylinder {
   hit(p, d, game, r) { if (r?.mine && !r.vol?.n) { if (r.vol) r.vol.n = 1; game.stats.hits++; } game.audio.play('steel', { pos: p, ref: 6, gain: .7, rate: .8 }); if (this.fuse < 0) { this.jet = { p: p.clone(), d: d.clone().negate().setY(.25).normalize() }; this.light(r?.dmg > 80 ? .06 : .42); } }
   light(t) { if (this.fuse >= 0) return; this.fuse = t; this.g.audio.play('gas', { pos: this.pos, gain: 1.1, ref: 4, vary: .1 }); }
   update(dt) {
-    if (this.fuse < 0) return true; const j = this.jet; if (j) for (let i = 0; i < 2; i++) this.g.fx.part({ p: j.p.clone().addScaledVector(j.d, rnd(0, .1)), v: j.d.clone().multiplyScalar(rnd(4, 8)), s: rnd(.05, .09), life: rnd(.08, .2), c: [9, 4, 1], a: .8, k: -1, grow: 4, drag: 3 }); if ((this.fuse -= dt) > 0) return true; this.up = false; this.free(); const at = this.pos.clone().setY(.35); this.g.fx.explode(at); this.g.explosion(at, .6, { by: 'gas' }); return false;
+    if (this.fuse < 0) return true; const j = this.jet; if (j) for (let i = 0; i < 2; i++) this.g.fx.part({ p: j.p.clone().addScaledVector(j.d, rnd(0, .1)), v: j.d.clone().multiplyScalar(rnd(4, 8)), s: rnd(.05, .09), life: rnd(.08, .2), c: [9, 4, 1], a: .8, k: -1, grow: 4, drag: 3 }); if ((this.fuse -= dt) > 0) return true; this.up = false; this.free(); const at = this.pos.clone().setY(.35); this.g.fx.explode(at, 'gas'); this.g.explosion(at, .6, { by: 'gas' }); return false;
   }
   free() { this.m.removeFromParent(); this.m.children.forEach(m => m.material.dispose()); const P = this.g.level.posts, i = P.indexOf(this.post); if (i >= 0) P.splice(i, 1); this.lv.nav[this.c] = 1; }
 }
