@@ -111,7 +111,7 @@ export class Snipe {
   }
   /** wind across the line of fire, positive to the right */
   cross() { const c = this.g.gfx.camera, d = c.getWorldDirection(t1), l = Math.hypot(d.x, d.z) || 1; return (this.wind.x * -d.z + this.wind.z * d.x) / l; }
-  bore(dir, w) { const a = this.aim(w), r = t2.crossVectors(dir, UP).normalize(), u = t3.crossVectors(r, dir), o = dir.clone().addScaledVector(u, Math.tan(a.el)); return o.addScaledVector(r, -Math.tan(a.yaw)).normalize(); }
+  bore(dir, w) { const a = this.aim(w), r = t2.crossVectors(dir, UP).normalize(), u = t3.crossVectors(r, dir), o = dir.clone().addScaledVector(u, Math.tan(a.el - (w.d.elev || 0))); return o.addScaledVector(r, -Math.tan(a.yaw)).normalize(); }
   scoped(w) { return !!w.d.lens && w.d.lens.kind >= 2; }
   dial(m) { const z = clamp(Math.round(m), 50, 1000); if (z !== this.zero) { this.zero = z; this.g.audio.play('sel', { gain: .35, rate: 1.7, vary: 0 }); } }
   /** laser range finder along the sight; dials the distance in as well */

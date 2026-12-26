@@ -23,18 +23,18 @@ class Path {
 
 /** fast: the old magazine is left on the ground, with whatever is in it. from: where the left hand is now. stress 0..1: fingers that shake miss */
 export function planMag(A, w, { fast = false, from, k0 = 0, stress = 0 }) {
-  const d = w.d, dir = d.well || d.mout || DOWN, out = d.out || OUT, U = d.reload / (d.lid ? 4.6 : d.long ? 2.35 : 1.75), P = { box: true, fast, k0, E: [], J: [], work: [[0, 1]], lid: false, car: false, turn: null, stage: !w.magIn ? 1 : !w.laid ? 1.9 : w.locked && w.ammo > 0 && d.charge ? 2 : 0 }, path = P.path = new Path(from), R = d.rock, long = d.long, play = (n, gain, o) => A.audio.play(n, { gain, ...o });
+  const d = w.d, dir = d.well || d.mout || DOWN, out = d.out || OUT, U = d.reload / (d.belt ? 4.6 : d.long ? 2.35 : 1.75), P = { box: true, fast, k0, E: [], J: [], work: [[0, 1]], lid: false, car: false, turn: null, stage: !w.magIn ? 1 : !w.laid ? 1.9 : w.locked && w.ammo > 0 && d.charge ? 2 : 0 }, path = P.path = new Path(from), R = d.rock, long = d.long, play = (n, gain, o) => A.audio.play(n, { gain, ...o });
   const go = (dt, o, thru) => path.to(dt * U * rnd(.96, 1.04), o, thru), on = (f, ahead = 0) => P.E.push({ t: path.t - ahead * U, f }), along = (n, q = V()) => q.copy(dir).multiplyScalar(n), jolt = (k, ahead = 0) => { const t = path.t - ahead * U; P.J.push([t, k]); P.E.push({ t, f: () => A.jerk(k) }); };
   const top = dir.y > .5, side = Math.abs(dir.x) > .7, pouch = (x = 0, y = 0) => hold(d, V().copy(out).add(t1.set(x, y, 0)), long ? .55 : .35, 0, top ? 1.1 : side ? .5 : .30), swing = q => hold(d, V(...(q ? [-.004, 0, 0] : [0, 0, 0])), R[1], 0, 0, R[0]), deep = d.deep || (long ? .085 : .095), empty = w.ammo === 0;
-  const cover = { p: V(-.010, .066, -.150), q: OVER }, ajar = { p: V(-.024, .170, -.085), q: cover.q };
+  const cover = { p: d.lid?.at || V(-.010, .066, -.150), q: OVER }, ajar = { p: d.lid?.up || V(-.024, .170, -.085), q: cover.q }, B = d.belt && w.belt, m = B ? B.M : 1; // m: -1 for a belt from the right
   // the bolt
   const rack = () => {
-    const pull = d.draw ? d.mover[1] : 0, far = d.charge.x > .01, q = far ? d.L.q : BESIDE, c = z => ({ p: V().copy(d.charge).setZ(d.charge.z + z), q }); if (!long && !pull) go(.22, d.L); /* the thumb of the right hand */ else go(far ? .34 : .24, c(0)); const t = path.t; P.turn = [t - .30 * U, t, 0, 0, far]; if (pull) { path.wait(.04 * U); const a = path.t; go(.15, c(pull)); P.pull = [a, path.t]; path.wait(.02 * U); } else if (long) go(.06, { p: V(.008, 0, 0).add(d.charge), q });
+    const pull = d.draw ? d.mover[1] : 0, far = d.charge.x > .01, q = far ? d.L.q : BESIDE, c = z => ({ p: V().copy(d.charge).setZ(d.charge.z + z), q }); if (!long && !pull && !d.tug) go(.22, d.L); /* the thumb of the right hand */ else go(far ? .34 : .24, c(0)); const t = path.t; P.turn = [t - .30 * U, t, 0, 0, far]; if (pull) { path.wait(.04 * U); const a = path.t; go(.15, c(pull)); P.pull = [a, path.t]; path.wait(.02 * U); } else if (d.tug) { go(.08, { p: V(0, -.003, .009).add(d.charge), q }); } else if (long) go(.06, { p: V(.008, 0, 0).add(d.charge), q });
     on(() => { w.locked = false; w.cyc = d.open ? 1 : .5; w.pose = null; play(d.belt ? 'bup' : d.release, .95); }); jolt(.7); path.wait(.03 * U); if (d.belt) { const a = path.t; go(.13, c(0)); P.push = [a, path.t]; on(() => play('sel', .7, { rate: .8 })); } /* the bolt stays back, the handle goes home */ P.turn[2] = path.t; P.turn[3] = path.t + .3 * U;
   };
   if (d.belt && P.stage < 2 && w.locked && !w.ammo) rack();
   if (d.lid && P.stage < 2) { go(.44, cover); on(() => { P.lid = true; }); go(.24, ajar); }
-  const pinch = V(.004, -.034, -.004), hang = V(d.belt ? w.belt.side - .010 : 0, -.052, -.1165), at = (p, x = 0, y = 0) => ({ p: V().copy(p).sub(pinch).add(t1.set(x, y, 0)), q: cover.q }), tray = V(-.0137, .0172, -.1165), grab = f => on(() => { P.hold = f ? pinch : null; }); // fingertips of the left hand on the end of a belt
+  const pinch = V(.004, -.034, -.004), hang = B ? B.end0 : V(), at = (p, x = 0, y = 0) => ({ p: V().copy(p).sub(pinch).add(t1.set(x * m, y, 0)), q: cover.q }), tray = B ? B.FEED : V(), grab = f => on(() => { P.hold = f ? pinch : null; }); // fingertips of the left hand on the end of a belt
   if (d.belt && P.stage === 0 && w.ammo > 0) { go(.20, at(tray)); on(() => { w.laid = false; play('strip', .4, { rate: 1.1 }); }); grab(1); go(.12, at(tray, -.020, .034), true); go(.18, at(hang, -.012, .030), true); grab(0); }
   if (P.stage === 0) { // the old one
     const loose = () => { w.pull(); P.car = true; P.stage = .5; }, gone = v => { P.car = false; P.stage = 1; A.shedMag(v); };
@@ -54,7 +54,7 @@ export function planMag(A, w, { fast = false, from, k0 = 0, stress = 0 }) {
   }
   if (d.belt && P.stage !== 2) { go(P.stage === 1.9 ? .24 : .30, at(hang)); grab(1); path.wait(.05 * U); go(.20, at(tray, -.040, .040), true); go(.20, at(tray, -.006, .012), true); go(.12, at(tray)); on(() => { w.laid = true; play('strip', .75, { rate: .8 }); }); grab(0); jolt(.3); path.wait(.10 * U); go(.20, ajar, true); go(.18, cover); on(() => { P.lid = false; }, .14); jolt(.8); path.wait(.05 * U); }
   if (d.charge && (P.stage === 2 || (!d.belt && w.locked && (empty || !w.magIn)))) rack();
-  go(long ? .40 : P.turn && !d.draw ? .12 : .30, d.L); P.end = path.t; P.work.push([P.end, 1]); P.E.sort((a, b) => a.t - b.t); return P;
+  go(long ? .40 : P.turn && !d.draw && !d.tug ? .12 : .30, d.L); P.end = path.t; P.work.push([P.end, 1]); P.E.sort((a, b) => a.t - b.t); return P;
 }
 /** a look at how many are left: the magazine comes down a little way and goes back */
 export function planLook(A, w, from) {

@@ -8,20 +8,21 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a
 const ONE = () => 1;
 /** name on the display, helmet, colours (cloth, webbing, helmet), and what they carry with its share */
 export const SIDES = {
-  us: { name: '米兵', helm: 'm1', cloth: [.225, .200, .115], web: [.215, .190, .120], pot: [.075, .080, .045], boot: [1.15, .85, .6], guns: [['garand', .74], ['thompson', 1]] },
+  us: { name: '米兵', helm: 'm1', cloth: [.225, .200, .115], web: [.215, .190, .120], pot: [.075, .080, .045], boot: [1.15, .85, .6], guns: [['garand', .68], ['bar', .80], ['thompson', 1]] },
   de: { name: '独兵', helm: 'steel', cloth: [.150, .155, .118], web: [.030, .025, .020], pot: [.052, .056, .046], boot: [.42, .40, .38], guns: [['kar98k', .66], ['mp40', 1]] },
   jp: { name: '日本兵', helm: 't90', cloth: [.265, .215, .115], web: [.150, .085, .042], pot: [.110, .090, .045], boot: [1.0, .72, .5], guns: [['type99', .76], ['type99mg', .90], ['type100', 1]] },
 };
 const ARM = {
   garand: { p: ['ga_body', 'ga_bolt', 'ga_trig'], mag: 8, cool: .30, rest: [.6, 1.7], speed: 853, dmg: 1.15, snd: 'garand*', rel: 2.6, n: () => 1 + (Math.random() * 3 | 0) },
   thompson: { p: ['t_body', 't_bolt', 't_trig', 't_mag30'], mag: 30, cool: .086, rest: [.6, 1.6], speed: 285, dmg: .8, snd: 'tommy*', rel: 2.8, err: 1.35, max: 55, n: () => 3 + (Math.random() * 4 | 0) },
+  bar: { p: ['ba_body', 'ba_bolt', 'ba_trig', 'ba_handle', 'ba_mag'], mag: 20, cool: .11, rest: [.7, 1.7], speed: 860, dmg: .95, snd: 'barr*', rel: 3, err: 1.1, n: () => 3 + (Math.random() * 4 | 0) },
   kar98k: { p: ['k_body', 'k_bolt', 'k_trig'], mag: 5, cool: 1.5, rest: [1.4, 2.6], speed: 760, dmg: 1.5, snd: 'kar*', rel: 3, err: .85, n: ONE },
   mp40: { p: ['m_body', 'm_bolt', 'm_trig', 'm_mag', 'm_st_ext'], mag: 32, cool: .118, rest: [.6, 1.6], speed: 380, dmg: .75, snd: 'mp40*', rel: 2.8, err: 1.25, max: 60, n: () => 3 + (Math.random() * 4 | 0) },
   type99: { p: ['j_body', 'j_bolt', 'j_trig', 'j_cover'], mag: 5, cool: 1.6, rest: [1.4, 2.6], speed: 730, dmg: 1.45, snd: 'arisaka*', rel: 3, err: .85, n: ONE },
   type100: { p: ['h_body', 'h_bolt', 'h_trig', 'h_mag'], mag: 30, cool: .075, rest: [.6, 1.6], speed: 334, dmg: .65, snd: 'hyaku*', rel: 2.8, err: 1.3, max: 55, n: () => 3 + (Math.random() * 4 | 0) },
   type99mg: { p: ['l_body', 'l_bolt', 'l_trig', 'l_handle', 'l_mag', 'l_fold'], mag: 30, cool: .085, rest: [.7, 1.6], speed: 715, dmg: .9, snd: 'keiki*', rel: 3.4, err: 1.1, n: () => 3 + (Math.random() * 5 | 0) },
-  // mounted: bursts that walk over the beach. hold: grips of another gun, whose shape is close enough
-  mg42: { hold: 'type99mg', z: -.74, mag: 100, cool: .055, rest: [.8, 1.7], speed: 755, dmg: .95, snd: 'saw*', rel: 5, err: 1.15, aim: 1.2, n: () => 9 + (Math.random() * 13 | 0) },
+  // mounted: bursts that walk over the beach. hold: grips of another gun, whose shape is close enough; without p a simple shape is built
+  mg42: { p: ['mg_body', 'mg_bolt', 'mg_trig', 'mg_cover', 'mg_handle', 'mg_open', 'mg_drum'], mag: 100, cool: .05, rest: [.8, 1.7], speed: 755, dmg: .90, snd: 'mg42*', rel: 5, err: 1.15, aim: 1.2, n: () => 9 + (Math.random() * 13 | 0) },
   type92: { hold: 'type99mg', z: -.80, mag: 60, cool: .125, rest: [.8, 1.7], speed: 730, dmg: 1.2, snd: 'keiki*', rel: 5, err: 1.0, aim: 1.2, n: () => 6 + (Math.random() * 8 | 0) },
 };
 /** the marines on the island wore grey-green twill and helmet covers with leaves in brown and tan */
@@ -50,8 +51,8 @@ function worn(m, kind) {
 }
 /** a gun on a mount, in the same space as the hand-held ones (muzzle towards -z) */
 const mounted = k => once('mg' + k, () => {
-  const S = [.030, .030, .032], W = [.085, .042, .020], L = [], a = (g, c = S) => L.push(shade(g, c)); if (k === 'mg42') { a(box(.052, .066, .36, 0, .012, -.06)); a(box(.060, .052, .40, 0, .016, -.43)); for (let i = 0; i < 6; i++) a(box(.063, .022, .034, 0, .018, -.27 - i * .060), [.006, .006, .006]); a(cyl(.011, .16, 0, .016, -.69, PI / 2)); a(cyl(.021, .05, 0, .016, -.745, PI / 2)); a(box(.040, .085, .20, 0, -.012, .25), W); a(box(.034, .12, .034, 0, .0, .35), W); a(box(.032, .09, .040, 0, -.070, .068), W); a(cyl(.060, .10, -.072, -.030, -.10, 0, 0, PI / 2)); a(box(.012, .036, .012, 0, .058, -.20)); a(box(.012, .036, .012, 0, .058, -.60)); }
-  else { a(box(.062, .090, .40, 0, .010, -.05)); a(cyl(.017, .46, 0, .020, -.48, PI / 2)); for (let i = 0; i < 13; i++) a(cyl(.034, .010, 0, .020, -.27 - i * .026, PI / 2)); a(cyl(.024, .07, 0, .020, -.78, PI / 2)); a(box(.17, .010, .09, -.10, .030, -.08), [.22, .15, .05]); a(box(.032, .10, .036, 0, -.060, .070), W); a(box(.030, .10, .030, 0, -.02, .16)); a(box(.014, .05, .014, 0, .080, -.01)); }
+  const S = [.030, .030, .032], W = [.085, .042, .020], L = [], a = (g, c = S) => L.push(shade(g, c));
+  a(box(.062, .090, .40, 0, .010, -.05)); a(cyl(.017, .46, 0, .020, -.48, PI / 2)); for (let i = 0; i < 13; i++) a(cyl(.034, .010, 0, .020, -.27 - i * .026, PI / 2)); a(cyl(.024, .07, 0, .020, -.78, PI / 2)); a(box(.17, .010, .09, -.10, .030, -.08), [.22, .15, .05]); a(box(.032, .10, .036, 0, -.060, .070), W); a(box(.030, .10, .030, 0, -.02, .16)); a(box(.014, .05, .014, 0, .080, -.01));
   for (const s of [-1, 1]) a(put(new THREE.CylinderGeometry(.009, .009, .30, 7).translate(0, -.15, 0), s * .02, -.01, -.58, .15, 0, s * .52)); return merge(L, ['position', 'normal', 'color']);
 });
 /** helmets: a shell over the head whose rim rises and falls around the face, ears and neck. a: 0 = front, PI = back */

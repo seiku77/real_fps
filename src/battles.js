@@ -78,7 +78,7 @@ class War extends Mode {
 /** the way in by boat, across the beach, through the line and beyond */
 class Landing extends War {
   me = 'us'; won = '海岸を確保';
-  static kit(lo) { return { ...lo, pri: ['garand', 'thompson'].includes(lo.pri) ? lo.pri : 'garand', sec: 'colt' }; }
+  static kit(lo) { return { ...lo, pri: ['garand', 'thompson', 'bar'].includes(lo.pri) ? lo.pri : 'garand', sec: 'colt' }; }
   setup() {
     const g = this.g, L = this.L, F = L.plan; this.foeS = F.foe; this.cap = this.few ? 5 : 8; this.guns(F.foe); const S = this.places(F.trench[0]).sort(() => Math.random() - .5), n = min(S.length, by(g, 4, 6, 8) - (this.few ? 1 : 0)); for (let i = 0; i < n; i++) this.foe(F.foe, S[i], { face: rnd(-.3, .3), keen: 1 }); this.need = n;
   }

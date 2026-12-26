@@ -2,43 +2,6 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from gunlib import *
-pi = np.pi; SG = (-1, 1)
-def tube(y, l, r, part, mat='blued', x=0, z=0, bore=None, n=36, e=.0008):
-    """round bar along y with broken edges, optionally with a visible bore at the front"""
-    p = [(r - e, 0), (r, e), (r, l - e), (r - e, l)]; p += [(bore, l), (bore * .96, l - .03)] if bore else []; mk(lathe(p, (x, y, z), n=n), mat, part, 0, 2, (), 40)
-def grip(part, st, mat): mk(loft(st, 'z', n=40), mat, part, .0014, 3, (), 45)
-def ridge(part, st, mat, z0, z1, n, lead=0, span=.62, t=.0011, h=.0007):
-    """raised lines that lie on the surface of a lofted grip. lead: how much they climb from front to back"""
-    S_ = np.array([(a, b, c, d, (e or [2.5])[0]) for a, b, c, d, *e in st])[::-1]
-    def sx(y, z): b, c, w, p = (np.interp(z, S_[:, 0], S_[:, i]) for i in (1, 2, 3, 4)); u = min(.999, abs((y - (b + c) / 2) / ((b - c) / 2))); return w * (1 - u ** p) ** (1 / p)
-    for z in np.linspace(z0, z1, n):
-        b, c = (np.interp(z, S_[:, 0], S_[:, i]) for i in (1, 2)); q = [((b + c) / 2 + u * span * (b - c) / 2, z - u * lead) for u in np.linspace(1, -1, 9)]
-        for s in SG:
-            bm = bmesh.new(); r = [[bm.verts.new((s * (sx(y, zz) + o), y, zz + k * t)) for o, k in ((-.001, 1), (h, .5), (h, -.5), (-.001, -1))] for y, zz in q]
-            for a, b_ in zip(r, r[1:]): [bm.faces.new([a[i], a[(i + 1) % 4], b_[(i + 1) % 4], b_[i]]) for i in range(4)]
-            bm.faces.new(r[0]); bm.faces.new(r[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); mk(bm, mat, part, 0, 2, (), 30)
-def spl(p, k=5, sharp=()):
-    """closed smooth outline through the points; the listed points stay corners"""
-    p = [np.array(q, float) for q in p]; n = len(p); o = []
-    for i in range(n):
-        a, b, c, d = p[i - 1], p[i], p[(i + 1) % n], p[(i + 2) % n]; m0 = (c - b) * .5 if i in sharp else (c - a) * .5; m1 = (c - b) * .5 if (i + 1) % n in sharp else (d - b) * .5; L = np.hypot(*(c - b)); m0, m1 = (m * min(1, L / (np.hypot(*m) + 1e-9)) for m in (m0, m1))
-        for t in np.arange(k) / k: o.append(tuple((2 * t ** 3 - 3 * t ** 2 + 1) * b + (t ** 3 - 2 * t ** 2 + t) * m0 + (-2 * t ** 3 + 3 * t ** 2) * c + (t ** 3 - t ** 2) * m1))
-    return o
-def rivets(part, pts, x, mat='blued', r=.0026): [mk(cyl((s * x, y, z), (s, 0, 0), r, .0016, 14, r * .7), mat, part) for y, z in pts for s in SG]
-def bent(y0, z0, l, r, a0, w, d, part, mat, bev=.003, n=16, cuts=(), x=0):
-    """curved box magazine: starts at (y0, z0) going down, bending forward with radius r. d: depth along the gun. returns centre line"""
-    c, f, b = [], [], []
-    for s in np.linspace(0, l, n): a = a0 + s / r; c.append((s, a))
-    P = [np.array((y0, z0))]
-    for i in range(1, n): a = (c[i][1] + c[i - 1][1]) / 2; P.append(P[-1] + np.array((np.sin(a), -np.cos(a))) * (l / (n - 1)))
-    for (s, a), p in zip(c, P): t = np.array((np.cos(a), np.sin(a))) * d / 2; f.append(tuple(p + t)); b.append(tuple(p - t))
-    mk(prof(f + b[::-1], w, x), mat, part, bev, 3, cuts, 40); return [(*p, a) for (s, a), p in zip(c, P)]
-def ribs(line, d, w, offs, part, mat, t=.0030, h=.0010, i0=2, i1=-2, x=0):
-    """raised ribs that follow a curved magazine"""
-    for o in offs: q = [(y + np.cos(a) * (o + s * t / 2), z + np.sin(a) * (o + s * t / 2)) for s in (1, -1) for y, z, a in (line[i0:i1] if s > 0 else line[i0:i1][::-1])]; mk(prof(q, w + h * 2, x), mat, part, .0008, 2, (), 40)
-def r556(part, x, y, z): mk(lathe([(.0045, 0), (.0048, .0004), (.0048, .0012), (.0042, .0018), (.0048, .0030), (.0045, .0360), (.0032, .0395), (.0032, .0445)], (x, y, z), n=14), 'brass', part); mk(lathe([(.0028, 0), (.0027, .0030), (.0016, .0100), (.0003, .0130)], (x, y + .0440, z), n=12), 'copper', part)
-def shell(part, x, y, z, n=22): mk(lathe([(.0106, 0), (.0110, .0004), (.0110, .0016), (.0101, .0022), (.0101, .0150), (.0097, .0152)], (x, y, z), n=n), 'brass', part); mk(lathe([(.0090, .0140), (.0099, .0145), (.0099, .0560), (.0088, .0585), (.0040, .0572)], (x, y, z), n=n), 'red', part); mk(cyl((x, y - .0001, z), Y, .0030, .0008, 14), 'copper', part)
-def ears(y, l, z0, z1, part, mat='blued', x0=.0060, x1=.0092): [mk(sect([(s * (x0 - .001), z0), (s * (x0 + .0022), z0), (s * (x1 + .0014), z1), (s * (x1 - .0010), z1 + .0004)], y, y + l), mat, part, .0006, 2) for s in SG]
 
 # ================= AKM: 880 mm, 415 mm barrel, 7.62 x 39
 P = 'a_body'; ZS = .0460; W = .0160
