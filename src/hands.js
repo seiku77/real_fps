@@ -38,7 +38,7 @@ export class Hands {
   }
   /** put a magazine, clip or single round into the left hand; from the gun it keeps the place it was held at */
   take(w, A, belt, one = w.d.strip === false) {
-    const L = this.vr.h.left, k = A.held, src = one && w.m.k_round || w.mag, S = w.m.k_strip || w.m[w.d.loader], iq = L.ray.q.clone().invert(); this.mag = w; this.one = one; k.geometry = src.geometry; k.material = src.material; k.visible = true; if (!this.strip) { this.strip = new THREE.Mesh(); this.strip.frustumCulled = false; k.add(this.strip); } this.strip.visible = !one && !!S; if (S) { this.strip.geometry = S.geometry; this.strip.material = S.material; this.strip.name = S.name; }
+    const L = this.vr.h.left, k = A.held, src = one && w.m.k_round || w.mag, S = w.m.k_strip || w.m[w.d.loader], iq = L.ray.q.clone().invert(); this.mag = w; this.one = one; k.geometry = src === w.mag ? w.load(belt ? w.hand : w.ammo) : src.geometry; k.material = src.material; k.visible = true; if (!this.strip) { this.strip = new THREE.Mesh(); this.strip.frustumCulled = false; k.add(this.strip); } this.strip.visible = !one && !!S; if (S) { this.strip.geometry = S.geometry; this.strip.material = S.material; this.strip.name = S.name; }
     if (belt) { this.mq.identity(); this.mp.copy(w.d.mag.p).negate(); this.away = true; } else { this.mq.copy(iq).multiply(w.g.quaternion); this.mp.copy(w.mag.position).applyQuaternion(w.g.quaternion).add(w.g.position).sub(L.grip.p).applyQuaternion(iq); this.away = false; }
   }
   /** left grip released */

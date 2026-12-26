@@ -119,7 +119,7 @@ export class VR {
   }
   /** by button: magazine out, or the action open to be loaded from the top */
   open(w, d, gp, gq) {
-    this.pulse('right', .4, 30); if (d.load === 'mag') { const kept = this.g.set.vrAuto && w.boxed && w.ammo > w.chambered; this.eject(w, false, kept); if (d.dump) return; this.g.audio.play('magout', { pos: gp, gain: .9, ref: 1 }); if (!kept) this.drop(w.mag, gp, gq); return; }
+    this.pulse('right', .4, 30); if (d.load === 'mag') { const kept = this.g.set.vrAuto && w.boxed && w.ammo > w.chambered, part = { geometry: w.load(w.ammo) }; this.eject(w, false, kept); if (d.dump) return; this.g.audio.play('magout', { pos: gp, gain: .9, ref: 1 }); if (!kept) this.drop(part, gp, gq); return; }
     if (d.act !== 'bolt') { this.eject(w); return; } this.g.audio.play('bup', { pos: gp, gain: .9, ref: 1 }); w.pose = null; w.work = 0; if (w.need) this.g.arms.spent(); w.need = false; w.locked = true; w.magIn = false; w.mag.visible = w.ammo > 0;
   }
   /** falls, or flies with the speed of the hand that let go */
