@@ -4,6 +4,7 @@ import { patchDyn, ambUniform } from './gfx.js';
 import { Runner, Guard, DIFF } from './enemy.js';
 import { V, rnd, fmt, mix, by, common, Mode, Waves } from './mode.js';
 import { Fpv, Swarm } from './drone.js';
+import { Sortie } from './sorties.js';
 import { Target, plateGeometry } from './range.js';
 import { SPAWN } from './player.js';
 import { DEFS } from './weapons.js';
@@ -156,6 +157,7 @@ export const MODES = [
   { key: 'duel', name: '狙撃手対決', at: 'valley', text: '隠れた敵の狙撃手と、撃たれる前に撃つ1対1' },
   { key: 'defend', name: '防衛線', at: 'valley', text: '斜面を攻め上がる敵を、陣地にたどり着く前に止める' },
   { key: 'fpv', name: 'FPVドローン', at: 'drone', text: 'FPVドローンを操縦し、進んで来る車列と拠点に突入する', cls: Fpv },
+  { key: 'sortie', name: 'FPV出撃命令', at: 'drone', text: '10種の任務から無作為に3つ。待ち伏せ、投下、偵察機の迎撃など、毎回変わる命令を果たす', cls: Sortie },
   { key: 'swarm', name: 'ドローン迎撃', at: 'drone', text: '頭上から襲って来るFPVと投下型ドローンを撃ち落とす', cls: Swarm },
   { key: 'range', name: '射撃訓練', at: 'range', text: '90秒間、立ち上がる鋼板を撃つ' },
   { key: 'run', name: '突入訓練', at: 'range', text: '敷地を駆け抜け、9地点の鋼板を最速で倒す', cls: Course },
