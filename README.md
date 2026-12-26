@@ -98,6 +98,7 @@ WebXRは **HTTPS** か **localhost** でしか動きません。Meta Quest で�
 | `src/vr.js` `src/hands.js` | WebXR、手による装填とボルト操作 |
 | `src/field.js` `src/snipe.js` | 谷の地形・森・草、谷のモード（風、照準、敵） |
 | `tools/*.py` | テクスチャ・地形・銃・兵士・効果音の生成（Blender の `bpy` を使用） |
+| `tools/light.py` `tools/props_dump.mjs` | 工場の間接光と影の計算（小物も含める。GPU で約2分半） |
 
 テスト（サーバー起動中に実行。`npm i` と Playwright が必要）：`npm test`
 

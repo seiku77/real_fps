@@ -8,17 +8,19 @@ export const LAMPS = 8;
 export const G = {
   tNoise: { value: null }, tLmInd: { value: null }, tLmSun: { value: null }, tSunDepth: { value: null }, uSunMat: { value: new THREE.Matrix4() },
   uSunDir: { value: new THREE.Vector3(.672, .558, .487) }, uTime: { value: 0 }, uFog: { value: 1 }, uVMProj: { value: new THREE.Matrix4() }, uIsVM: { value: 1 }, uSunTexel: { value: 1 / 4096 }, uSSR: { value: 0 }, uHaze: { value: new THREE.Vector2(.0026, .10) }, uSunOff: { value: new THREE.Vector2(.03, .0004) }, tScope: { value: null },
-  uDay: { value: new THREE.Vector3(1, 1, 1) }, uBeam: { value: new THREE.Vector3(1, .86, .62) }, uNight: { value: 0 }, uWorn: { value: 0 }, uDisk: { value: 1 }, // what is left of the baked daylight, see setNight
+  uDay: { value: new THREE.Vector3(1, 1, 1) }, uBeam: { value: new THREE.Vector3(1, .86, .62) }, uNight: { value: 0 }, uWorn: { value: 0 }, uHall: { value: [new THREE.Vector3(1e6, 1e6, 1e6), new THREE.Vector3(1e6, 1e6, 1e6)] }, uDisk: { value: 1 }, // what is left of the baked daylight, see setNight
   uLP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLD: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, // fires (direction w = 0, x = flicker) and hand lamps: position + reach, direction + cosine
   uHQ: { value: 1 }, uCap: { value: 0 }, uProbe: { value: 0 }, tPr0: { value: null }, tPr1: { value: null }, uPr0: { value: new THREE.Vector3() }, uPr1: { value: new THREE.Vector3() }, // puddle pictures, see look.js
 };
 const PARS = /* glsl */`
-varying vec3 vWP; uniform sampler2D tNoise; uniform vec3 uSunDir, uDay; uniform float uFog, uTime, uCap, uNight; uniform vec2 uHaze;
+varying vec3 vWP; uniform sampler2D tNoise; uniform vec3 uSunDir, uDay; uniform float uFog, uTime, uCap, uNight; uniform vec2 uHaze; uniform vec3 uHall[2];
 float lumi(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
 vec3 haze(vec3 c, vec3 wp){
   vec3 d = wp - cameraPosition; float l = length(d); d /= max(l,1e-4);
   float hd = exp(-max(0., mix(cameraPosition.y, wp.y, .5))*uHaze.y);
   float f = (1.-exp(-l*uHaze.x*hd))*uFog; float s = max(dot(d,uSunDir),0.);
+  vec3 ha = (uHall[0]-cameraPosition)/(d+1e-5), hb = (uHall[1]-cameraPosition)/(d+1e-5), hn = min(ha,hb), hx = max(ha,hb); float hi = max(min(min(hx.x,hx.y),min(hx.z,l)) - max(max(hn.x,hn.y),max(hn.z,0.)), 0.)/max(l,1e-4); // the air under the roof of the hall gets no light from the sky
+  f *= 1.-.84*hi;
   return mix(c, (vec3(.36,.41,.47)*.62 + vec3(1.,.80,.55)*(pow(s,6.)*.30+pow(s,40.)*.25))*uDay, f);
 }`;
 G.PARS = PARS;
@@ -173,7 +175,7 @@ export class Gfx {
        float L=dot(col,vec3(.2126,.7152,.0722)); col=mix(col,vec3(L),clamp(hurt*.55+dead*.85+supp*.45,0.,1.)); col*=1.+lift*2.2*exp(-L*7.); col=max(mix(vec3(L)*(1.+lift*2.2*exp(-L*7.)),col,1.05)-.004,0.);
        col=aces(col*1.0); col=pow(col,vec3(1./2.2)); col=mix(col,col*col*(3.-2.*col),.36); col*=mix(vec3(1.02,1.,.965),vec3(.975,1.0,1.03),1.-col);
        col=graded(clamp(col,0.,1.),look);
-       if(body>.01){ float Y=dot(col,vec3(.2126,.7152,.0722)); vec3 g=mix(vec3(Y),col,.80); g=(g-.5)*1.20+.515; g+=vec3(-.010,-.001,.014)*(1.-Y); vec2 np=floor(gl_FragCoord.xy*.7)+floor(time*30.)*3.7; float gain=smoothstep(2.2,9.,expo), n=h(np)-.5; g+=(n*(.026+.060*gain)+(vec3(h(np+7.1),h(np+3.3),h(np+5.7))-.5)*.040*gain)*(1.-.75*Y); /* a small sensor: clipped light, thick shadows, noise */
+       if(body>.01){ float Y=dot(col,vec3(.2126,.7152,.0722)); vec3 g=mix(vec3(Y),col,.80); g=mix(g*.88,(g-.5)*1.20+.515,smoothstep(.02,.34,Y)); /* thick shadows, but not empty ones */ g+=vec3(-.010,-.001,.014)*(1.-Y); vec2 np=floor(gl_FragCoord.xy*.7)+floor(time*30.)*3.7; float gain=smoothstep(2.2,9.,expo), n=h(np)-.5; g+=(n*(.026+.060*gain)+(vec3(h(np+7.1),h(np+3.3),h(np+5.7))-.5)*.040*gain)*(1.-.75*Y); /* a small sensor: clipped light, thick shadows, noise */
         float e=length(c*vec2(1.,.93)); vec3 k=1.-smoothstep(vec3(.565),vec3(.700),vec3(e-.007,e,e+.009)); col=mix(col,clamp(g,0.,1.)*k,body); }
        if(dirt>.01){ vec2 q=vUv*vec2(aspect,1.); vec4 a=texture2D(tNoise,q*2.3+.13), b=texture2D(tNoise,q*8.1+.41), k=texture2D(tNoise,q*.7+.27); float m=a.r*.50+b.g*.34+k.b*.16, s=smoothstep(.71-.11*dirt,.79-.06*dirt,m+.07*smoothstep(.05,.5,r2))*min(1.,dirt*1.8); vec3 e=look>1.5?vec3(.115,.108,.100):vec3(.170,.155,.130); col=mix(col,e*(.55+.9*b.b)+col*.14,s*.86); }
        col=mix(col,vec3(.32,.012,.008),smoothstep(.12,.62,r2)*hurt*.7); col*=1.-dead*.55; col*=1.-fade;

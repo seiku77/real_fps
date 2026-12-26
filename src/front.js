@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { MeshBVH, SAH } from 'three-mesh-bvh';
 import { G, patchDyn, ambUniform, SUN_COLOR } from './gfx.js';
-import { Level, Assets } from './level.js';
+import { Level, Assets, openAir } from './level.js';
 import { Field, PLAIN } from './field.js';
 import { bag, cast, weed, tuft, wreck, vn3 } from './scenery.js';
 import { helmet, thin } from './men.js';
@@ -60,7 +60,7 @@ export class Front extends Field {
     this.sky = P.black ? await A.tex('sky2.jpg', { srgb: true, rep: false, mip: false }) : this.overcast();
     this.craters = []; for (let i = 0; i < (P.black ? 104 : 58); i++) { const x = (R() - .5) * 140, z = P.black ? 40 - R() * 92 : 50 - R() * 88, r = 1.3 + R() * R() * 2.6; if ([...P.bunkers, ...P.pits, ...P.wrecks.map(w => ({ x: w[0] + 3, z: w[1] }))].some(b => hypot(b.x - x, b.z - z) < 9) || (!P.black && z < 11 && z > 1)) continue; this.craters.push([x, z, r, r * .34]); }
     const step = lite ? .75 : .5, n = 240 / step + 1, H = new Float32Array(n * n); this.meta = { n, step, x0: -120, y0: -120, fn: 0 }; this.H = H; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) H[j * n + i] = this.F(-120 + i * step, 120 - j * step);
-    this.group = new THREE.Group(); this.group.visible = false; gfx.scene.add(this.group); this.amb0 = Array.from({ length: 6 }, () => V()); yard.sampleAmb(V(4, 5, 12), this.amb0); this.amb0.forEach(v => { v.multiplyScalar(P.amb); if (!P.black) { const l = (v.x + v.y + v.z) / 3; v.set(l * .95, l, l * 1.08); } }); this.amb0[3].set(...(P.black ? [.10, .095, .09] : [.26, .24, .20])); this.amb = ambUniform(); this.amb.value.forEach((v, i) => v.copy(this.amb0[i])); this.grass = []; this.solid = [];
+    this.group = new THREE.Group(); this.group.visible = false; gfx.scene.add(this.group); this.amb0 = openAir(); this.amb0.forEach(v => { v.multiplyScalar(P.amb); if (!P.black) { const l = (v.x + v.y + v.z) / 3; v.set(l * .95, l, l * 1.08); } }); this.amb0[3].set(...(P.black ? [.10, .095, .09] : [.26, .24, .20])); this.amb = ambUniform(); this.amb.value.forEach((v, i) => v.copy(this.amb0[i])); this.grass = []; this.solid = [];
     this.rocks = new Stones(K, A, this.amb, P.black ? 1 : 0); this.land(sc, sn); this.sea(); const B = new Build(); this.works(B); for (const q of this.heaps) this.patch(...q); this.finish(B, { conc, fabric: burlap, wood: plank }); this.solid.push(...await this.rocks.build(this.group)); if (P.grass) this.turf(); this.scrub(await A.tex('tex/twig.png', { srgb: true, rep: false })); this.plumes(await A.tex('tex/smoke.png', { rep: false })); this.walk(); this.sun = gfx.bakeSunDepth(this.solid, lite ? 2048 : 4096, new THREE.Box3(V(-74, -3, -84), V(74, 24, 72))); this.ready = true; return this;
   }
   overcast() {

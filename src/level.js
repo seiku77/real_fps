@@ -6,6 +6,9 @@ import { G, patchDyn, ambUniform } from './gfx.js';
 import { surfaces } from './surface.js';
 import { Litter } from './litter.js';
 export const HALF = 34;
+/** the shade under an open sky (+x -x +y -y +z -z), for the valley and the beaches: written down, so that new light in the yard leaves them alone */
+const OPEN = [[.3835, .4543, .5483], [1.1367, 1.3203, 1.4727], [.8672, 1.2412, 1.6748], [.4175, .3738, .3049], [.4363, .5249, .6353], [.9038, 1.0488, 1.1797]];
+export const openAir = () => OPEN.map(c => new THREE.Vector3(...c));
 /** columns of blades.jpg */
 const FRESH = [3, 4, 5], DRY = [2, 6, 7];
 const REP = THREE.RepeatWrapping;

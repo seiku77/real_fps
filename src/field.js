@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { MeshBVH, SAH } from 'three-mesh-bvh';
 import { G, patchDyn, ambUniform, SUN_COLOR } from './gfx.js';
-import { Level } from './level.js';
+import { Level, openAir } from './level.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v1 = V(), v2 = V(), _ray = new THREE.Ray(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0), C = new THREE.Color(), { min, max, abs, floor, hypot, sin, cos, PI } = Math;
 export const SCOPE = 3, MAIN = 4;
 const rng = s => () => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; const t = Math.imul(s ^ s >>> 13, 0x297a2d39); return ((t ^ t >>> 16) >>> 0) / 4294967296; };
@@ -26,7 +26,7 @@ export class Field {
     { const c = document.createElement('canvas'), im = mask.image; c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); this.maskD = x.getImageData(0, 0, c.width, c.height); }
     this.surf = meta.surf; const nt = meta.tris, pos = new Float32Array(col, 0, nt * 9), cg = new THREE.BufferGeometry(); this.triSurf = new Uint8Array(col, nt * 36, nt); cg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); cg.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: nt * 3 }, (_, i) => i), 1)); this.bvh = new MeshBVH(cg, { strategy: SAH, targetLeafSize: 8 });
     // open sky: the yard's own probe from its open middle, a little brighter
-    this.amb0 = Array.from({ length: 6 }, () => V()); yard.sampleAmb(V(4, 5, 12), this.amb0); this.amb0.forEach(v => v.multiplyScalar(1.12)); const amb = this.amb = ambUniform(); amb.value.forEach((v, i) => v.copy(this.amb0[i])); amb.value[3].set(.30, .26, .19);
+    this.amb0 = openAir(); this.amb0.forEach(v => v.multiplyScalar(1.12)); const amb = this.amb = ambUniform(); amb.value.forEach((v, i) => v.copy(this.amb0[i])); amb.value[3].set(.30, .26, .19);
     const Y = yard.old, set = n => ({ map: Y[n].map, normalMap: Y[n].normalMap, roughnessMap: Y[n].roughnessMap }), S = { conc: set('conc'), plaster: set('conc'), brick: set('brick'), paint: set('paint'), rust: set('rust'), corr: set('corr'), wood: set('wood'), fabric: set('fabric'), rock: { map: rc, normalMap: rn, roughnessMap: ro }, hay: { map: Y.ground.map, normalMap: Y.ground.normalMap } }, mats = {};
     const mat = n => mats[n] ??= patchDyn(new THREE.MeshStandardMaterial({ ...S[n], roughness: 1, metalness: 0 }), { amb, ao: true, mod: PLAIN(), key: 'plain' }); this.solid = []; const tree = {}; glb.scene.updateMatrixWorld(true);
     for (const o of glb.scene.getObjectsByProperty('isMesh', true)) { if (o.name.startsWith('tree')) { tree[o.name] = o.geometry; continue; } const m = new THREE.Mesh(o.geometry, mat(o.material.name)); m.name = o.name; m.receiveShadow = true; m.castShadow = o.name.endsWith('hide'); m.matrixAutoUpdate = false; this.group.add(m); this.solid.push(m); }

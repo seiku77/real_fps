@@ -1,0 +1,6 @@
+// Writes the things the game sets against the walls (src/litter.js) as bare triangles for tools/light.py. usage: node tools/props_dump.mjs <out.bin> [url]   (server running; needs Playwright)
+import { createRequire } from 'node:module'; import { writeFileSync } from 'node:fs';
+const { chromium } = createRequire(import.meta.url)('playwright'), [, , out, url = 'http://localhost:8080/'] = process.argv;
+const b = await chromium.launch(), p = await b.newPage(); await p.goto(url); await p.waitForFunction('window.game?.state === "menu"', null, { timeout: 60000 });
+const s = await p.evaluate(() => { const T = []; for (const m of game.yard.litter.meshes) { if (m.name !== 'litter-props') continue; /* neither the weeds nor the painted shade under things: it is a sheet, and would bake as a black plate */ const g = m.geometry, a = g.attributes.position, x = g.index; for (let i = 0; i < x.count; i++) { const k = x.getX(i); T.push(a.getX(k), a.getY(k), a.getZ(k)); } } let o = ''; const u = new Uint8Array(new Float32Array(T).buffer); for (let i = 0; i < u.length; i += 32768) o += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(o); });
+const d = Buffer.from(s, 'base64'); writeFileSync(out, d); console.log('triangles', d.length / 36); await b.close();
