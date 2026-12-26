@@ -1,0 +1,19 @@
+// 実プレイの収録: node play.mjs 幅 高さ 出力先 [開始 終了 間隔]
+import {open,log,S} from './lib.mjs'; import {mkdirSync,writeFileSync} from 'node:fs'; const [,,w,h,out,a='0',e='390',k='1',mode='yard']=process.argv; const {b,p}=await open(+w,+h); mkdirSync(S+out,{recursive:true});
+await p.evaluate(async(MODE)=>{ const { Enemy, DIFF } = await import('./src/enemy.js'); const A=game.audio; window.LOG=[]; window.T=0; game.input.lock=()=>{}; look({});
+  const op=A.play.bind(A); A.start=()=>{}; A.play=(n,o={})=>{ if(n.endsWith('*')){ let c=0; const q=n.slice(0,-1); while(A.idx[q+c]) c++; n=q+(Math.random()*c|0); } const c=game.gfx.camera; let d=0,pan=0; if(o.pos){ const v=o.pos.clone().sub(c.position); d=v.length(); pan=v.dot(new THREE.Vector3(1,0,0).applyQuaternion(c.quaternion))/Math.max(d,1); } LOG.push([+T.toFixed(3),n,o.gain??1,o.rate??1,+d.toFixed(2),+pan.toFixed(2),o.ref??3,o.delay||0]); };
+  game.start('ops'); game.next=1e9; game.set.real=true; const P=game.player; P.damage=()=>{}; game.hud.msg?.('','');
+  const E=(x,z,yaw)=>{ const q=new Enemy(game,V(x,0,z),DIFF.normal); q.yaw=yaw; game.enemies.push(q); return q; }; const e1=E(5.6,9.5,.1), e2=E(-3.0,4.5,.3); window.en=[e1,e2];
+  const keep=e=>{ e.update0??=e.update.bind(e); };
+  let yaw=P.yaw,pit=0; const smooth=(ty,tp,k,dt)=>{ const f=1-Math.exp(-k*dt); P.yaw+=(ty-P.yaw)*f; P.pitch+=(tp-P.pitch)*f; };
+  const at=(e,h)=>{ const d=e.pos.clone().setY(h).sub(P.head); return [Math.atan2(-d.x,-d.z),Math.atan2(d.y,Math.hypot(d.x,d.z))]; };
+  const I=game.input; const key=(c,on)=>{ on?I.k.add(c):I.k.delete(c); };
+  if(MODE==='hall'){ game.enemies.forEach(e=>e.remove()); game.enemies=[]; const L=game.level; const pts=[V(-8,0,7),V(-10.6,0,.2),V(-12.7,0,-2.7),V(-14.4,0,-3.5),V(-14.8,0,-10.3),V(-12.8,0,-12.8)]; P.pos.copy(pts[0]); P.yaw=Math.atan2(-(pts[1].x-pts[0].x),-(pts[1].z-pts[0].z)); let c=1; console.log('path',JSON.stringify(pts.map(v=>[+v.x.toFixed(1),+v.z.toFixed(1)])));
+    window.drive=(f,dt)=>{ T=f; const to=pts[Math.min(c,pts.length-1)]; if(Math.hypot(to.x-P.pos.x,to.z-P.pos.z)<1.2&&c<pts.length-1) c++; const y=Math.atan2(-(to.x-P.pos.x),-(to.z-P.pos.z)); let d=y-P.yaw; d=Math.atan2(Math.sin(d),Math.cos(d)); if(f<5.2) P.yaw+=d*(1-Math.exp(-2.6*dt)); else P.yaw+=.16*dt; P.pitch+=((f>3.6?.10:-.01)-P.pitch)*(1-Math.exp(-1.6*dt)); key('KeyW',f<6.2); }; for(let i=0;i<90;i++){ const R=game.gfx.render; game.gfx.render=()=>{}; key('KeyW',false); game.step(1/60); delete game.gfx.render; } return; }
+  window.drive=(f,dt)=>{ const t=f+.9; T=f; key('KeyW',t<3.2); if(t<2.2) smooth(.10-.10*Math.sin(t*1.1),-.02,3,dt); else if(!e1.dead){ const [y,q]=at(e1,1.22-.35*(e1.s.crouch||0)); smooth(y,q,9,dt); } else if(!e2.dead){ const [y,q]=at(e2,1.22-.35*(e2.s.crouch||0)); smooth(y,q,8,dt); } else smooth(P.yaw+.02,-.02,1,dt);
+    I.ads=t>2.9; const live=!e1.dead?e1:e2; const [y,q]=at(live,1.2); const on=Math.abs(y-P.yaw)<.03; const fire=t>3.7&&!live.dead&&on&&((t*1.6)%1<.55); if(fire&&!I.fire) I.edge.add('fire'); I.fire=fire; };
+  for(let i=0;i<40;i++){ const R=game.gfx.render; game.gfx.render=()=>{}; game.step(1/60); delete game.gfx.render; }
+},mode);
+log(await p.evaluate(()=>JSON.stringify([Object.keys(game.input).slice(0,30),0])));
+let last=-1; for(let i=0;i<+e;i++){ const cap=i>=+a&&(i-a)%k===0; const u=await p.evaluate(([i,cap])=>{ const g=game.gfx,R=g.render; for(let s=0;s<2;s++){ drive(i/30+s/60,1/60); if(!(cap&&s===1)) g.render=()=>{}; else delete g.render; game.step(1/60); } delete g.render; if(cap){ const c=document.querySelector('#view'); return [c.toDataURL('image/jpeg',.95),i/30+' '+game.player.pos.toArray().map(v=>v.toFixed(1))+' '+en.map(e=>e.dead)+' '+game.state]; } },[i,cap]); if(cap){ writeFileSync(`${S}${out}/${String(i).padStart(4,'0')}.jpg`,Buffer.from(u[0].split(',')[1],'base64')); if(i%30===0||+k>1) log(u[1]); } }
+writeFileSync(S+out+'.json',JSON.stringify(await p.evaluate(()=>LOG))); await b.close();

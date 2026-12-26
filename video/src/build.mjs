@@ -1,0 +1,5 @@
+// 使い方: node build.mjs 出力 開始秒 終了秒   (30コマ/秒の映像だけを書き出す)
+import {createRequire} from 'node:module'; import {spawn} from 'node:child_process'; import {once} from 'node:events'; const {chromium}=createRequire(import.meta.url)('playwright');
+const [,,out,a,b]=process.argv,F0=Math.round(a*30),F1=Math.round(b*30); const br=await chromium.launch(),p=await br.newPage(); p.on('pageerror',e=>console.log('ERR',e.message)); await p.goto('http://localhost:8090/video/film.html'); await p.evaluate(()=>setup());
+const ff=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate','30','-c:v','mjpeg','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','medium','-crf','17','-g','60','-threads','2','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',out],{stdio:['pipe','inherit','inherit']}); let n=0;
+for(let f=F0;f<F1;f++){ const u=await p.evaluate(t=>grab(t,.96),f/30); if(!ff.stdin.write(Buffer.from(u.split(',')[1],'base64'))) await once(ff.stdin,'drain'); if(++n%200===0) console.log(n,F1-F0); } ff.stdin.end(); await once(ff,'close'); await br.close(); console.log('done',out);

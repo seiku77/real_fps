@@ -1,0 +1,83 @@
+diff --git a/src/gfx.js b/src/gfx.js
+index e4237ea..8879076 100644
+--- a/src/gfx.js
++++ b/src/gfx.js
+@@ -10,10 +10,10 @@ export const G = {
+   uSunDir: { value: new THREE.Vector3(.672, .558, .487) }, uTime: { value: 0 }, uFog: { value: 1 }, uVMProj: { value: new THREE.Matrix4() }, uIsVM: { value: 1 }, uSunTexel: { value: 1 / 4096 }, uSSR: { value: 0 }, uHaze: { value: new THREE.Vector2(.0026, .10) }, uSunOff: { value: new THREE.Vector2(.03, .0004) }, tScope: { value: null },
+   uDay: { value: new THREE.Vector3(1, 1, 1) }, uBeam: { value: new THREE.Vector3(1, .86, .62) }, uNight: { value: 0 }, uWorn: { value: 0 }, uDisk: { value: 1 }, // what is left of the baked daylight, see setNight
+   uLP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLD: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, // fires (direction w = 0, x = flicker) and hand lamps: position + reach, direction + cosine
+-  uHQ: { value: 1 }, uCap: { value: 0 }, uProbe: { value: 0 }, tPr0: { value: null }, tPr1: { value: null }, uPr0: { value: new THREE.Vector3() }, uPr1: { value: new THREE.Vector3() }, // puddle pictures, see look.js
++  uDbg: { value: 0 }, uClay: { value: 0 }, uFlat: { value: 0 }, uHQ: { value: 1 }, uCap: { value: 0 }, uProbe: { value: 0 }, tPr0: { value: null }, tPr1: { value: null }, uPr0: { value: new THREE.Vector3() }, uPr1: { value: new THREE.Vector3() }, // puddle pictures, see look.js
+ };
+ const PARS = /* glsl */`
+-varying vec3 vWP; uniform sampler2D tNoise; uniform vec3 uSunDir, uDay; uniform float uFog, uTime, uCap, uNight; uniform vec2 uHaze;
++varying vec3 vWP; uniform sampler2D tNoise; uniform vec3 uSunDir, uDay; uniform float uFog, uTime, uCap, uNight, uDbg, uClay, uFlat; uniform vec2 uHaze;
+ float lumi(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
+ vec3 haze(vec3 c, vec3 wp){
+   vec3 d = wp - cameraPosition; float l = length(d); d /= max(l,1e-4);
+@@ -42,7 +42,10 @@ C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomTo
+   v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v; v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081); v=clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);
+   v=pow(v,vec3(1./2.2)); v=mix(v,v*v*(3.-2.*v),.30); v*=mix(vec3(1.02,1.,.965),vec3(.975,1.,1.03),1.-v); v=clamp(graded(clamp(v,0.,1.),hk),0.,1.); return mix(v/12.92,pow((v+.055)/1.055,vec3(2.4)),step(.04045,v)); }`);
+ if (!C.tonemapping_pars_fragment.includes('uSunDir') && !C.tonemapping_pars_fragment.includes('hk=floor')) throw new Error('tone mapping patch target missing');
+-const OPAQUE = `#include <opaque_fragment>\n gl_FragColor.rgb = haze(gl_FragColor.rgb, vWP); if(uCap>.5) gl_FragColor.a = min(length(vWP-cameraPosition),300.);`;
++const OPAQUE = `#include <opaque_fragment>\n if(uDbg<.5) gl_FragColor.rgb = haze(gl_FragColor.rgb, vWP);
++ else if(uDbg<1.5) gl_FragColor.rgb = diffuseColor.rgb; else if(uDbg<2.5) gl_FragColor.rgb = normalize((vec4(normal,0.)*viewMatrix).xyz)*.5+.5;
++ else if(uDbg<3.5) gl_FragColor.rgb = reflectedLight.directDiffuse+reflectedLight.directSpecular; else if(uDbg<4.5) gl_FragColor.rgb = reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular;
++ else if(uDbg<5.5) gl_FragColor.rgb = vec3(roughnessFactor); else if(uDbg<6.5) gl_FragColor.rgb = vec3(1.-clamp(length(vWP-cameraPosition)/48.,0.,1.)); else gl_FragColor.rgb = reflectedLight.directDiffuse+reflectedLight.directSpecular+reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular; if(uCap>.5) gl_FragColor.a = min(length(vWP-cameraPosition),300.);`;
+ const VPARS = `varying vec3 vWP;\n`;
+ const WPOS = /* glsl */`#include <project_vertex>
+ { vec4 wp_ = vec4(transformed,1.);
+@@ -66,6 +69,7 @@ export function patchLevel(mat, { look, ground = false, uniforms = {}, key }) {
+       ['#include <color_fragment>', ''],
+       ['#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gRgh,.04,1.);'],
+       ['#include <normal_fragment_maps>', 'normal = normalize((viewMatrix*vec4(gNw,0.)).xyz);'],
++      ['#include <lights_physical_fragment>', 'if(uClay>.5){ diffuseColor.rgb=vec3(.52); roughnessFactor=1.; metalnessFactor=0.; } if(uFlat>.5){ normal=nonPerturbedNormal; gAO=1.; }\n#include <lights_physical_fragment>'],
+       ['#include <lights_fragment_begin>', 'gSunVis = texture2D(tLmSun, vLm).r; gSunVis = clamp(gSunVis*gSunVis/max(dot(nonPerturbedNormal, (viewMatrix*vec4(uSunDir,0.)).xyz), .07), 0., 1.)*gMs;\n' + lightsBegin('gSunVis')],
+       ['#include <lights_fragment_maps>', /* glsl */`
+         vec3 lmI = pow(texture2D(tLmInd, vLm).rgb, vec3(2.2))*4.0*uDay;
+@@ -98,6 +102,7 @@ export function patchDyn(mat, { amb, view = false, ao = false, grass = false, pa
+          wW = smoothstep(.06,.50,(l0-l1)/(l1+.010))*smoothstep(.26,.56,n1.r*.6+n2.g*.4); float sc = texture2D(tNoise,vec2(u.x*1.3+u.y*5.,(u.y-u.x*.22)*46.)).r*texture2D(tNoise,vec2(u.x*2.1-u.y*3.,(u.y+u.x*.35)*39.)+.5).g; wW = max(wW, smoothstep(.36,.46,sc)*smoothstep(.48,.66,n1.b)*.5);
+          wD = smoothstep(.42,.72,n1.g*.65+n2.b*.35)*(1.-wW)*smoothstep(.25,-.15,(l0-l1)/(l1+.010)); wS = n1.b*.6+n2.r*.4-.5; vec3 base = diffuseColor.rgb; diffuseColor.rgb = mix(base, mix(base*2.1+.012, vec3(.36,.345,.32), mt*.8), wW); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.150,.128,.098), wD*.30); }`], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if(vPt<-.5) roughnessFactor = .62; else roughnessFactor = mix(roughnessFactor, max(roughnessFactor,.52), step(.75,vPt)*step(.5,uPk)*step(uPk,2.5)); if(uWorn>.5 && vPt>-.5) roughnessFactor = clamp(mix(roughnessFactor + wS*.34, .36, wW*.7) + wD*.28, .16, 1.);'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n if(vPt<-.5) metalnessFactor = 0.; if(uWorn>.5) metalnessFactor = mix(metalnessFactor, metalnessFactor*.9+.1, wW)*(1.-wD*.55);']] : []),
+       ...(ao ? [['#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb; gAO = vColor.a;']] : []),
++      ['#include <lights_physical_fragment>', 'if(uClay>.5){ diffuseColor.rgb=vec3(.52); roughnessFactor=1.; metalnessFactor=0.; } if(uFlat>.5){ normal=nonPerturbedNormal; gAO=1.; }\n#include <lights_physical_fragment>'],
+       ['#include <lights_fragment_begin>', `vec3 wN = normalize((vec4(normal,0.)*viewMatrix).xyz); float sV = ${grass ? 'vLit.x' : 'sunStatic(vWP, normalize((vec4(nonPerturbedNormal,0.)*viewMatrix).xyz))*mix(1.,smoothstep(.0,.45,gAO),.8)'};\n` + lightsBegin('sV')],
+       ['#include <lights_fragment_maps>', /* glsl */`
+         #ifdef USE_ROUGHNESSMAP
+@@ -151,7 +156,7 @@ export class Gfx {
+         float n=texture2D(tNoise, q.xz*.045+vec2(time*.006,q.y*.07)).r; float den=.0060*exp(-max(q.y,0.)*.10)*(.35+1.5*smoothstep(.3,.75,n)); acc+=lit*den*tr; tr*=exp(-den*st); }
+        float mu=dot(dir,sunDir), g=.62; float ph=(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5)*.0796; gl_FragColor=vec4(uBeam*acc*st*(ph*4.2+.10),occ(d,j)); }`, { ...u({ px: px(), foc: px(), nf: px(), tDepth: null, iVP: new THREE.Matrix4(), cam: new THREE.Vector3(), time: 0 }), tSun: G.tSunDepth, uBeam: G.uBeam, sunMat: G.uSunMat, sunDir: G.uSunDir, tNoise: G.tNoise }, { STEPS: 22 });
+     this.mBlur = FS(/* glsl */`uniform sampler2D t; uniform highp sampler2D tDepth; uniform vec2 px; void main(){ float d0=1./(1.0002-texture2D(tDepth,vUv).r); vec4 c=vec4(0); float w=0.; for(int x=-2;x<=2;x++) for(int y=-2;y<=2;y++){ vec2 uv=vUv+vec2(x,y)*px; float d=1./(1.0002-texture2D(tDepth,uv).r); float k=exp(-abs(d-d0)/d0*9.); c+=texture2D(t,uv)*k; w+=k; } gl_FragColor=c/w; }`, u({ t: null, tDepth: null, px: px() }));
+-    this.mOut = FS(/* glsl */`uniform sampler2D tScene,tBloom,tVol; uniform highp sampler2D tDepth; uniform vec2 px; uniform sampler2D tSky, tNoise; uniform mat4 iVP, VP; uniform vec3 cam; uniform vec2 nf; uniform float body; uniform vec2 mb; uniform float expo,hurt,ads,dead,time,vol,aspect,flash,ssr,lift,dof,look,supp,fade,dirt; uniform vec3 lens, uDay; uniform vec2 fpv; ${VIDEO} ${GRADED}
++    this.mOut = FS(/* glsl */`uniform sampler2D tScene,tBloom,tVol; uniform highp sampler2D tDepth; uniform vec2 px; uniform sampler2D tSky, tNoise; uniform mat4 iVP, VP; uniform vec3 cam; uniform vec2 nf; uniform float body; uniform vec2 mb; uniform float expo,hurt,ads,dead,time,vol,aspect,flash,ssr,lift,dof,look,supp,fade,dirt; uniform vec3 lens, uDay; uniform vec2 fpv; uniform float stage, shaft; ${VIDEO} ${GRADED}
+       float lz(float d){ return nf.x*nf.y/(nf.y-d*(nf.y-nf.x)); }
+       vec3 sky(vec3 n){ vec2 uv=vec2(atan(n.z,n.x)*.15915494+.5, acos(clamp(n.y,-1.,1.))*.31830989/.5625); vec3 c=textureGrad(tSky,vec2(uv.x,min(uv.y,.999)),vec2(0.),vec2(0.)).rgb; float L=dot(c,vec3(.33)); return mix(c*(.72+1.5*L*L), vec3(.36,.41,.47)*.95, exp(-max(n.y,0.)*9.)*.42)*uDay; }
+       vec3 mirror(vec3 col, vec2 uv, float wet){ float d=texture2D(tDepth,uv).r; if(d<.045) return col; vec4 p=iVP*vec4(uv*2.-1.,d*2.-1.,1.); vec3 P=p.xyz/p.w, V=normalize(P-cam);
+@@ -168,7 +173,10 @@ export class Gfx {
+        vec4 vo=texture2D(tVol,uv); if(ssr>.5 && m4.a<.98) col=mirror(col,uv,1.-m4.a);
+        if(vol>.5) col*=mix(1., vo.a, 1.-.45*smoothstep(.5,2.2,dot(col,vec3(.3333))));
+        float dd=texture2D(tDepth,uv).r, vmz=dd<.045 ? .12/(12.-dd*25.*11.99) : 9.; float edge=max(smoothstep(.14,.55,r2)*.75, smoothstep(.26,.10,vmz))*ads; if(lens.z>0.){ vec2 lq=(uv-lens.xy)*vec2(aspect,1.); edge*=smoothstep(.96,1.03,length(lq)/lens.z); } edge=max(edge,supp*smoothstep(.02,.34,r2)*.95); if(dof>.01) edge=max(edge, step(.01,dof)*smoothstep(dof,dof*4.+1.,lz(dd))); if(edge>.02){ vec3 b=col; float w=1., j=h(gl_FragCoord.xy*.013)*6.283; for(int i=0;i<24;i++){ float a=float(i)*2.4+j; vec2 o=vec2(cos(a)/aspect,sin(a))*sqrt((float(i)+.5)/24.)*.0085*edge; vec3 s=texture2D(tScene,uv+o).rgb; float k=1.+min(dot(s,vec3(.3333)),4.); b+=s*k; w+=k; } col=mix(col,b/w,smoothstep(.02,.25,edge)); }
+-       col+=vo.rgb*vol*.6; vec3 bl=texture2D(tBloom,uv).rgb; col=mix(col,bl,.030+flash*.02+body*.035); col+=bl*.010;
++       col+=vo.rgb*vol*.6*shaft; vec3 bl=texture2D(tBloom,uv).rgb; if(stage>2.5){ col=mix(col,bl,.030+flash*.02+body*.035); col+=bl*.010; }
++       if(stage<.4){ gl_FragColor=vec4(pow(clamp(vo.rgb*vol*.6*expo*.9,0.,1.),vec3(1./2.2)),1.); return; }
++       if(stage<.7){ gl_FragColor=vec4(vec3(vo.a),1.); return; }
++       if(stage<3.5){ gl_FragColor=vec4(pow(clamp(col*expo*.62,0.,1.),vec3(1./2.2)),1.); return; }
+        col*=expo*(1.+.16*body); col*=1.-smoothstep(.12,1.05,r2)*.42; col*=1.-supp*.72*smoothstep(.03,.55,r2);
+        float L=dot(col,vec3(.2126,.7152,.0722)); col=mix(col,vec3(L),clamp(hurt*.55+dead*.85+supp*.45,0.,1.)); col*=1.+lift*2.2*exp(-L*7.); col=max(mix(vec3(L)*(1.+lift*2.2*exp(-L*7.)),col,1.05)-.004,0.);
+        col=aces(col*1.0); col=pow(col,vec3(1./2.2)); col=mix(col,col*col*(3.-2.*col),.36); col*=mix(vec3(1.02,1.,.965),vec3(.975,1.0,1.03),1.-col);
+@@ -177,7 +185,7 @@ export class Gfx {
+         float e=length(c*vec2(1.,.93)); vec3 k=1.-smoothstep(vec3(.565),vec3(.700),vec3(e-.007,e,e+.009)); col=mix(col,clamp(g,0.,1.)*k,body); }
+        if(dirt>.01){ vec2 q=vUv*vec2(aspect,1.); vec4 a=texture2D(tNoise,q*2.3+.13), b=texture2D(tNoise,q*8.1+.41), k=texture2D(tNoise,q*.7+.27); float m=a.r*.50+b.g*.34+k.b*.16, s=smoothstep(.71-.11*dirt,.79-.06*dirt,m+.07*smoothstep(.05,.5,r2))*min(1.,dirt*1.8); vec3 e=look>1.5?vec3(.115,.108,.100):vec3(.170,.155,.130); col=mix(col,e*(.55+.9*b.b)+col*.14,s*.86); }
+        col=mix(col,vec3(.32,.012,.008),smoothstep(.12,.62,r2)*hurt*.7); col*=1.-dead*.55; col*=1.-fade;
+-       if(fpv.x>1.5) col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,.25)*vec3(.96,1.,.97); if(fpv.x>.5) col=video(col,vUv,fpv.y,time); col+=(h(uv*917.+fract(time)*31.)-.5)*(.017-.009*min(L,1.)); gl_FragColor=vec4(col,1.); }`, u({ body: 0, mb: px(), look: 0, supp: 0, fade: 0, dirt: 0, fpv: px(), tScene: null, tBloom: null, tVol: null, tDepth: null, px: px(), expo: 1, lift: 0, dof: 0, lens: new THREE.Vector3(), hurt: 0, ads: 0, dead: 0, time: 0, vol: 1, nf: px(), iVP: new THREE.Matrix4(), VP: new THREE.Matrix4(), cam: new THREE.Vector3(), ssr: 0, tSky: null, aspect: 1, flash: 0 })); this.mOut.uniforms.tNoise = G.tNoise; this.mOut.uniforms.uDay = G.uDay;
++       if(fpv.x>1.5) col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,.25)*vec3(.96,1.,.97); if(fpv.x>.5) col=video(col,vUv,fpv.y,time); col+=(h(uv*917.+fract(time)*31.)-.5)*(.017-.009*min(L,1.)); gl_FragColor=vec4(col,1.); }`, u({ stage: 4, shaft: 1, body: 0, mb: px(), look: 0, supp: 0, fade: 0, dirt: 0, fpv: px(), tScene: null, tBloom: null, tVol: null, tDepth: null, px: px(), expo: 1, lift: 0, dof: 0, lens: new THREE.Vector3(), hurt: 0, ads: 0, dead: 0, time: 0, vol: 1, nf: px(), iVP: new THREE.Matrix4(), VP: new THREE.Matrix4(), cam: new THREE.Vector3(), ssr: 0, tSky: null, aspect: 1, flash: 0 })); this.mOut.uniforms.tNoise = G.tNoise; this.mOut.uniforms.uDay = G.uDay;
+   }
+   setQuality(q) { this.quality = q; this.volumetric = q > 0; this.ssr = q > 0; { const n = [320, 512, 768][q]; this.scope.rt.setSize(n, n); } this.sun.shadow.mapSize.setScalar(q > 1 ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.maxRatio = [.8, 1, 2][q]; this.resize(); }
+   resize() {
+@@ -216,6 +224,6 @@ export class Gfx {
+     if (this.volumetric) { const u = this.mVol.uniforms; u.tDepth.value = this.rt.depthTexture; u.iVP.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); u.cam.value.setFromMatrixPosition(cam.matrixWorld); u.time.value = t; u.px.value.set(1 / this.rt.width, 1 / this.rt.height); const e = cam.projectionMatrixInverse.elements; u.foc.value.set(e[0], e[5]); u.nf.value.set(cam.near, cam.far); this.pass(this.mVol, this.v1); const b = this.mBlur.uniforms; b.t.value = this.v1.texture; b.tDepth.value = this.rt.depthTexture; b.px.value.set(1.3 / this.v1.width, 1.3 / this.v1.height); this.pass(this.mBlur, this.v2); }
+     const u = this.mOut.uniforms; u.tScene.value = this.rt.texture; u.tBloom.value = m[0].texture; u.tVol.value = this.v2.texture; u.vol.value = this.volumetric ? 1 : 0; u.tDepth.value = this.rt.depthTexture; u.px.value.set(1 / this.rt.width, 1 / this.rt.height); u.expo.value = this.exposure; u.lift.value = this.lift ?? .2; u.dof.value = this.dof; u.lens.value.set(0, 0, 0); if (this.scope.on) u.lens.value.copy(this.scope.at); u.nf.value.set(cam.near, cam.far); u.ssr.value = ssr ? 1 : 0; u.tSky.value = this.skyTex || null; if (ssr) { u.VP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); u.iVP.value.copy(u.VP.value).invert(); u.cam.value.setFromMatrixPosition(cam.matrixWorld); } u.aspect.value = cam.aspect; u.time.value = t % 100;
+     u.body.value = this.fx.body || 0; { /* how far the picture turned while the shutter was open */ const f = this._fw ??= new THREE.Vector3(), g = this._f0 ??= new THREE.Vector3(0, 0, -1), k = .5 * Math.min(2, .0167 / Math.max(dt, .004)); f.copy(g).transformDirection(cam.matrixWorldInverse); const e = cam.projectionMatrix.elements; if (this.fx.body > .01 && f.z < -.5) u.mb.value.set(f.x / -f.z * e[0] * .5 * k, f.y / -f.z * e[5] * .5 * k).clampLength(0, .035); else u.mb.value.set(0, 0); g.set(0, 0, -1).transformDirection(cam.matrixWorld); }
+-    u.hurt.value = this.fx.hurt; u.ads.value = this.fx.ads; u.dead.value = this.fx.dead; u.look.value = this.look || 0; u.supp.value = this.fx.supp || 0; u.fade.value = this.fx.fade || 0; u.dirt.value = this.fx.dirt || 0; u.flash.value = this.fx.flash; this.pass(this.mOut, null);
++    if (this.tweak) this.tweak(u); u.hurt.value = this.fx.hurt; u.ads.value = this.fx.ads; u.dead.value = this.fx.dead; u.look.value = this.look || 0; u.supp.value = this.fx.supp || 0; u.fade.value = this.fx.fade || 0; u.dirt.value = this.fx.dirt || 0; u.flash.value = this.fx.flash; this.pass(this.mOut, null);
+   }
+ }
