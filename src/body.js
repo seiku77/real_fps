@@ -49,7 +49,7 @@ export class Body {
   // ---------------------------------------------------------------- the pouches
   /** as many magazines as could still be filled, seen from above in the order they are taken */
   pack(A) {
-    const w = A.cur, d = w.d, src = d.load === 'mag' && !d.gone && !d.dump ? w.mag : null, n = !src ? 0 : Math.min(3, Math.ceil(w.reserve / d.cap)), key = src && src.geometry; if (key !== this.key) { this.key = key; if (src) { const g = src.geometry; g.boundingBox || g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), h = g.boundingBox.max.y - g.boundingBox.min.y; this.mags.forEach((m, i) => { m.geometry = g; m.material = this.matOf(g); const [x, z, a] = MAGS[i]; m.quaternion.setFromEuler(eu.set(0, a, Math.PI, 'YXZ')); m.position.set(x, 1.335 - h * .5, z).sub(c.clone().applyQuaternion(m.quaternion)); }); } }
+    const w = A.cur, d = w.d, src = d.load === 'mag' && !d.gone && !d.dump ? w.mag : null, n = !src ? 0 : Math.min(3, w.spares), key = src && src.geometry; if (key !== this.key) { this.key = key; if (src) { const g = src.geometry; g.boundingBox || g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), h = g.boundingBox.max.y - g.boundingBox.min.y; this.mags.forEach((m, i) => { m.geometry = g; m.material = this.matOf(g); const [x, z, a] = MAGS[i]; m.quaternion.setFromEuler(eu.set(0, a, Math.PI, 'YXZ')); m.position.set(x, 1.335 - h * .5, z).sub(c.clone().applyQuaternion(m.quaternion)); }); } }
     this.mags.forEach((m, i) => { m.visible = i < n; }); this.bombs.forEach((m, i) => { m.visible = i < A.nades; });
   }
   matOf(g) { return (this.gm ??= {})[g.userData.set] ??= this.g.arms.gunMat(this.s.amb, false, g.userData.set); }

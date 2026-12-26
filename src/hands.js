@@ -7,7 +7,7 @@ const REACH = { handle: .10, mag: .11 }, PULL = .045, LIFT_H = .046; // metres o
 export class Hands {
   constructor(vr) { this.vr = vr; this.g = vr.g; this.dot = new THREE.Mesh(new THREE.SphereGeometry(.0065, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffb450, transparent: true, opacity: .75, depthTest: false, depthWrite: false, toneMapped: false })); this.dot.renderOrder = 40; this.dot.visible = false; this.g.gfx.scene.add(this.dot); this.g.gfx.scope.hide.push(this.dot); this.inv = new THREE.Matrix4(); this.at = { left: V(), right: V() }; this.last = { left: V(), right: V() }; this.lp = V(); this.lq = Q(); this.rp = V(); this.rq = Q(); this.gp = V(); this.gq = Q(); this.mp = V(); this.mq = Q(); this.reset(); }
   /** job: what the left hand is doing (mag, handle). bolt: the right hand has left the grip to work the action. mag: carried magazine, clip or round */
-  reset() { this.job = null; this.bolt = false; this.mag = null; this.fresh = true; this.cocked = false; this.blend = 0; this.near = null; this.dot.visible = false; const A = this.g.arms; if (A) { A.held.visible = false; for (const w of Object.values(A.w)) if (w.pose && !w.d.act) w.pose = null; } }
+  reset() { this.mag?.stow?.(); this.job = null; this.bolt = false; this.mag = null; this.fresh = true; this.cocked = false; this.blend = 0; this.near = null; this.dot.visible = false; const A = this.g.arms; if (A) { A.held.visible = false; for (const w of Object.values(A.w)) if (w.pose && !w.d.act) w.pose = null; } }
   get manual() { return !this.g.set.vrAuto; }
   sound(n, gain = .9) { this.g.audio.play(n, { pos: this.gp0 || this.vr.gp, gain, ref: 1 }); }
 
@@ -33,7 +33,7 @@ export class Hands {
   belt() { const p = this.vr.h.left.grip.p, h = this.vr.head.p; return p.y < h.y - .42 && Math.hypot(p.x - h.x, p.z - h.z) < .48 || !!this.vr.body?.pouch(p); }
   /** left grip pressed. returns true when the hand is now busy */
   press(w, A) {
-    const vr = this.vr, d = w.d; if (this.bolt) return false; if (this.empty(w) && this.belt() && w.reserve > 0 && vr.autoT < 0) { this.take(w, A, true); this.g.audio.play('cloth*', { gain: .7 }); vr.pulse('left', .35, 30); return true; }
+    const vr = this.vr, d = w.d; if (this.bolt) return false; if (this.empty(w) && this.belt() && w.reserve > 0 && vr.autoT < 0) { if (w.boxed) w.draw(); this.take(w, A, true); this.g.audio.play('cloth*', { gain: .7 }); vr.pulse('left', .35, 30); return true; }
     const f = this.find(w); if (!f) return false; this.job = f.k; this.cocked = false; this.s0 = this.at.left.clone(); this.last.left.copy(this.at.left); vr.two = false; vr.pulse('left', .4, 25); return true;
   }
   /** put a magazine, clip or single round into the left hand; from the gun it keeps the place it was held at */
@@ -42,7 +42,7 @@ export class Hands {
     if (belt) { this.mq.identity(); this.mp.copy(w.d.mag.p).negate(); this.away = true; } else { this.mq.copy(iq).multiply(w.g.quaternion); this.mp.copy(w.mag.position).applyQuaternion(w.g.quaternion).add(w.g.position).sub(L.grip.p).applyQuaternion(iq); this.away = false; }
   }
   /** left grip released */
-  release(w, A) { if (this.job) this.letGo(w); this.job = null; if (this.mag) { this.mag = null; A.held.visible = false; this.vr.drop(A.held, A.held.position, A.held.quaternion); } }
+  release(w, A) { if (this.job) this.letGo(w); this.job = null; if (this.mag) { this.mag = null; A.held.visible = false; if (w.boxed && this.belt()) { w.stow(); this.sound('pouch', .7); this.vr.pulse('left', .3, 30); return; } w.hand = null; this.vr.drop(A.held, A.held.position, A.held.quaternion, this.vr.h.left.vel?.clone().multiplyScalar(1.2)); } }
   /** a hand leaves the action: springs take over, a turning bolt stays where it is */
   letGo(w) { if (w.mag.position.lengthSq() > 0) w.mag.position.set(0, 0, 0); if (!w.pose) return; if (w.d.act === 'bolt') { if (!w.locked && w.pose.lift < .18 && w.pose.back < .06) w.pose = null; return; } w.pose = null; if (this.cocked && w.locked && w.ammo > 0) this.vr.shut(w); else if (this.cocked && !w.locked && !w.d.open) { w.cyc = .5; this.sound(w.d.release); } this.cocked = false; }
 
@@ -51,7 +51,7 @@ export class Hands {
     const vr = this.vr, d = w.d; this.inv.compose(gp, gq, ONE).invert(); for (const s of ['left', 'right']) this.at[s].copy(vr.h[s].grip.p).applyMatrix4(this.inv);
     const s = this.bolt ? 'right' : 'left', D = V().subVectors(this.at[s], this.last[s]); if (this.fresh) { D.set(0, 0, 0); this.fresh = false; } this.last.left.copy(this.at.left); this.last.right.copy(this.at.right); if (d.act === 'pump' && this.manual) this.pump(w, A, D.z);
     if (this.bolt || this.job === 'handle') { if (d.act === 'bolt') this.turnBolt(w, A, D.y, D.z, s); else this.rack(w, A, D.z, s); }
-    if (this.job === 'mag') { const dir = d.mout || DOWN, m = V().subVectors(this.at.left, this.s0).dot(dir); w.mag.position.copy(dir).multiplyScalar(clamp(m, 0, PULL)); if (m > PULL) { if (d.dump) w.mag.position.set(0, 0, 0); else { this.take(w, A, false); this.sound('magout'); } vr.eject(w); this.job = null; vr.pulse('left', .6, 35); } }
+    if (this.job === 'mag') { const dir = d.mout || DOWN, m = V().subVectors(this.at.left, this.s0).dot(dir); w.mag.position.copy(dir).multiplyScalar(clamp(m, 0, PULL)); if (m > PULL) { if (d.dump) w.mag.position.set(0, 0, 0); else { this.take(w, A, false); this.sound('magout'); } vr.eject(w, !d.dump); this.job = null; vr.pulse('left', .6, 35); } }
     if (this.mag) {
       const L = vr.h.left, k = A.held; k.quaternion.copy(L.ray.q).multiply(this.mq); k.position.copy(this.mp).applyQuaternion(L.ray.q).add(L.grip.p); k.updateMatrixWorld(true); const gap = V().copy(d.magAt).applyMatrix4(k.matrixWorld).applyMatrix4(this.inv).distanceTo(d.magAt); if (gap > .10) this.away = true;
       if (this.away && this.empty(w) && gap < (d.load === 'mag' ? .075 : .10) && (d.load !== 'top' || w.locked)) { const one = this.one; this.mag = null; k.visible = false; if (this.strip.visible) A.toss(this.strip.name, V(.9, 1.5, .3)); vr.insert(w, gp, one ? 1 : 999); vr.pulse('left', .6, 40); }

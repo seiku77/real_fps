@@ -19,10 +19,10 @@ export class Real {
   floor(d) { const g = this.g, P = g.player; this.rest = by(g, 34, 26, 20); this.dirt = 1; g.audio.ringing(.93); g.audio.play('dirt*', { gain: 1.5, rate: .6 }); g.audio.play('cloth0', { gain: 1.6 }); g.vr.pulse('left', 1, 260); g.vr.pulse('right', 1, 260); P.safe = max(P.safe || 0, g.time + 3); P.supp = 1; if (g.vr.on) { this.fade = .9; return; } this.down = LIE; this.side = Math.random() < .5 ? -1 : 1; g.arms.interrupt?.(); }
   get floored() { return this.down > .5; }
   /** a look into the magazine */
-  check() { if (this.look > 0 && this.look < 2.4) return; this.look = 3.2; this.peek = .8; this.g.audio.play('cloth*', { gain: .5 }); this.g.audio.play('sel', { gain: .3, rate: .8 }); }
+  check() { if (this.look > 0 && this.look < 2.4) return; this.look = 3.2; if (this.g.arms.look()) return; this.peek = .8; this.g.audio.play('cloth*', { gain: .5 }); this.g.audio.play('sel', { gain: .3, rate: .8 }); }
   /** the gun is lowered while the hands are needed elsewhere */
   get busy() { return this.floored || this.wrap > 0 || this.peek > 0; }
-  get ammo() { const w = this.g.arms.cur, n = Math.ceil(w.reserve / w.d.cap); return `${gist(w.ammo, w.d.cap)}　予備 ${n}`; }
+  get ammo() { const w = this.g.arms.cur, n = w.spares; return `${gist(w.ammo, w.d.cap)}　予備 ${n}`; }
   get note() { return this.bleed ? this.wrap > 0 ? `止血中 ${Math.round(this.wrap * 100)}%` : '出血：物陰で止まると手当てする' : ''; }
   /** while the player lives */
   update(dt) {
