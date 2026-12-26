@@ -30,7 +30,7 @@ export class Hands {
   }
   /** there is room for what the belt offers */
   empty(w) { return w.d.load === 'tube' ? w.ammo < w.d.cap : !w.magIn; }
-  belt() { const p = this.vr.h.left.grip.p, h = this.vr.head.p; return p.y < h.y - .42 && Math.hypot(p.x - h.x, p.z - h.z) < .48; }
+  belt() { const p = this.vr.h.left.grip.p, h = this.vr.head.p; return p.y < h.y - .42 && Math.hypot(p.x - h.x, p.z - h.z) < .48 || !!this.vr.body?.pouch(p); }
   /** left grip pressed. returns true when the hand is now busy */
   press(w, A) {
     const vr = this.vr, d = w.d; if (this.bolt) return false; if (this.empty(w) && this.belt() && w.reserve > 0 && vr.autoT < 0) { this.take(w, A, true); this.g.audio.play('cloth*', { gain: .7 }); vr.pulse('left', .35, 30); return true; }

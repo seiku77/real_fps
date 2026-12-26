@@ -2,6 +2,7 @@
 // puddles that mirror the buildings, sun shafts and dust in the hall, dark ground contact under people, blood.
 import * as THREE from 'three';
 import { G, patchDyn, ambUniform } from './gfx.js';
+import { Glare } from './glare.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), o3 = new THREE.Object3D(), v1 = V(), v2 = V(), v3 = V();
 const PUDDLES = [[-23.2, -1.1], [3.8, 23.8], [27.9, -19.6], [20.3, -14.8], [12.5, 3.2], [-13.4, 6.4], [2.4, 4.8], [1.8, -5.1], [-1.0, -22.6]], HALL = { x0: -27.6, x1: -4.4, z0: -27.6, z1: -4.4 };
 
@@ -15,12 +16,12 @@ export class Look {
   constructor(game) { this.g = game; this.gfx = game.gfx; this.level = game.level; this.nodes = game.level.nodes; this.cubes = []; this.tier = 2; this.addDust(this.addShafts()); this.addContact(); this.addBlood(); game.fx.onBlood = (p, d) => this.splash(p, d); }
 
   // ---------------------------------------------------------------- headset on / off
-  enter() { G.uFog.value = 1.35; this.shafts.visible = true; this.setTier(2); this.t = this.n = 0; this.cool = 6; }
-  leave() { G.uFog.value = 1; G.uProbe.value = 0; this.shafts.visible = false; }
+  enter() { this.glare ??= new Glare(this.level, this.gfx.scene); G.uFog.value = 1.35; this.shafts.visible = true; this.setTier(2); this.t = this.n = 0; this.cool = 6; }
+  leave() { G.uFog.value = 1; G.uProbe.value = 0; this.shafts.visible = false; this.glare?.show(false); }
   /** the headset runs at another speed now: judge again from the best picture */
   again() { this.setTier(2); this.t = this.n = 0; this.cool = 3; }
   /** 2: everything, 1: no light shafts and stronger foveation, 0: no puddle pictures either */
-  setTier(k) { this.tier = k; this.gfx.renderer.xr.setFoveation([1, 1, .6][k]); this.shafts.visible = k > 1 && !this.away; G.uProbe.value = k > 0 && this.ready ? 1 : 0; }
+  setTier(k) { this.tier = k; this.gfx.renderer.xr.setFoveation([1, 1, .6][k]); this.shafts.visible = k > 1 && !this.away; this.glare?.show(k > 0 && !this.away); G.uProbe.value = k > 0 && this.ready ? 1 : 0; }
   /** the surroundings seen from the next large puddle (one per frame, so that entering VR does not freeze), with the distance in alpha so that reflections can be traced to the right place */
   capture() {
     const r = this.gfx.renderer, sc = this.gfx.scene, L = this.level, skip = new Set([...L.grass, ...(L.scatter || [])]), hid = sc.children.filter(o => o.visible && !o.isLight && (skip.has(o) || !this.nodes.includes(o))), au = r.shadowMap.autoUpdate, ssr = G.uSSR.value, k = this.cubes.length, [x, z] = PUDDLES[k]; hid.forEach(o => { o.visible = false; });

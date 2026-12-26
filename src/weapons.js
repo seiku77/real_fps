@@ -88,6 +88,8 @@ const WORK = BOLT.T, workPose = t => ({ lift: sm(.15, .27, t) * (1 - sm(.74, .86
 const WRIST = { rifle: { R: V(.34, -.46, .82), L: null }, rifleV: { L: V(-.34, -.62, .71) }, stock: { R: V(.36, -.52, .78), L: null }, clip: { R: V(.50, -.42, .76) }, pistol: { R: V(.36, -.50, .79), L: V(-.46, -.52, .72) }, free: { L: FREE_ARM } }; // wanted forearm direction, gun space
 /** where the wrist is, which way the forearm leaves it, and the turn that points it where it is wanted */
 export function wristTurn(s, q, want) { const sg = s === 'R' ? -1 : 1, e = V(.050, -.006, sg * .243).normalize(); return [V(s === 'R' ? -.035 : -.044, 0, sg * .080), e, Q().setFromUnitVectors(e, want.clone().normalize().applyQuaternion(q.clone().invert()))]; }
+/** the wrist of a set of hands and the way its forearm lies, in the space of the hand */
+export function armOf(s, k) { const b = { rifle: 'rifle', rifleV: 'rifle', stock: 'garand', clip: 'garand', pistol: 'pistol', free: 'rifle' }[k], q = s === 'R' ? (k === 'clip' ? CLIP_Q : DEFS[b].R.q) : k === 'rifleV' ? L_VERT.q : k === 'free' ? FREE.q : DEFS[b].L.q, want = WRIST[k][s], [wr, e] = wristTurn(s, q, want || V(0, 0, 1)); return { wr, e: want ? want.clone().normalize().applyQuaternion(q.clone().invert()) : e }; }
 function bendWrist(geo, s, q, want) {
   if (!want) return geo; const [wr, e, R] = wristTurn(s, q, want), r = Q(), I = Q(), g = geo.clone(), P = g.attributes.position, N = g.attributes.normal, p = V(), n = V();
   for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).sub(wr); const t = sm(-.030, .030, p.dot(e)); if (t <= 0) continue; r.copy(I).slerp(R, t); p.applyQuaternion(r).add(wr); n.fromBufferAttribute(N, i).applyQuaternion(r); P.setXYZ(i, p.x, p.y, p.z); N.setXYZ(i, n.x, n.y, n.z); } return g;
