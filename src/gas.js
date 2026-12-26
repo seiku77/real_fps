@@ -27,6 +27,7 @@ export class Gas {
   scatter(n = 11) {
     const L = this.g.level, N = L.navN, P = this.g.player.pos; if (!L.cover?.length) return; for (let k = 0; k < 900 && this.list.length < n; k++) { const c = L.cover[Math.random() * L.cover.length | 0], p = L.cellPos(c, V()); if (!L.nav[c] || p.distanceTo(P) < 7 || this.list.some(q => q.pos.distanceTo(p) < (this.list.length % 3 === 2 ? .9 : 6.5))) continue; let free = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) free += L.nav[c + j * N + i] || 0; if (free < 15) continue; const q = new Cylinder(this.g, p, c); q.lv = L; this.list.push(q); }
   }
+  put(x, z) { const L = this.g.level, c = L.nearestFree(x, z), q = new Cylinder(this.g, L.cellPos(c, V()), c); q.lv = L; this.list.push(q); return q; }
   /** a blast nearby sets them off one after the other */
   shake(p) { for (const q of this.list) { const d = q.pos.distanceTo(p); if (q.up && d < 5) q.light(.08 + d * .07); } }
   update(dt) { for (let i = this.list.length - 1; i >= 0; i--) if (!this.list[i].update(dt)) this.list.splice(i, 1); }

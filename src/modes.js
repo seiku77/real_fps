@@ -11,6 +11,7 @@ import { DEFS } from './weapons.js';
 import { Gauntlet } from './perks.js';
 import { DDay, Iwo, Defence } from './battles.js';
 import { SLOTS } from './loadout.js';
+import { Tryout } from './tryout.js';
 const { clamp } = THREE.MathUtils, t1 = V(), t2 = V();
 
 /** the original mission: every wave brings something new */
@@ -159,6 +160,7 @@ export const MODES = [
   { key: 'fpv', name: 'FPVドローン', at: 'drone', text: 'FPVドローンを操縦し、進んで来る車列と拠点に突入する', cls: Fpv },
   { key: 'sortie', name: 'FPV出撃命令', at: 'drone', text: '10種の任務から無作為に3つ。待ち伏せ、投下、偵察機の迎撃など、毎回変わる命令を果たす', cls: Sortie },
   { key: 'swarm', name: 'ドローン迎撃', at: 'drone', text: '頭上から襲って来るFPVと投下型ドローンを撃ち落とす', cls: Swarm },
+  { key: 'free', name: '試し撃ち場', at: 'range', text: '全20種の銃を手に取り、紙の的で当たり方を確かめる。時間も弾も無制限', cls: Tryout },
   { key: 'range', name: '射撃訓練', at: 'range', text: '90秒間、立ち上がる鋼板を撃つ' },
   { key: 'run', name: '突入訓練', at: 'range', text: '敷地を駆け抜け、9地点の鋼板を最速で倒す', cls: Course },
   { key: 'long', name: '長距離射場', at: 'range', text: '200mから800mの鋼板を3分間撃つ' },
