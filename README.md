@@ -49,6 +49,8 @@ node tools/serve.mjs 8080
 
 操作はタイトルの「操作方法」にあります。画質が「自動」のときは、重い環境で解像度を自動で下げます。
 
+設定の「フレームレート」で 60 / 90 / 120fps を選べます。画質が「自動」なら、選んだ値に届くまで解像度と画質を下げます。画面のリフレッシュレートより速くは表示できません（足りないときは設定画面に出ます）。VRではVR内のメニューから、ヘッドセットが対応する値（Quest 3なら 72 / 80 / 90 / 120）を選べます。
+
 ## VRで遊ぶ
 
 WebXRは **HTTPS** か **localhost** でしか動きません。Meta Quest では次のどちらかです。
@@ -98,6 +100,7 @@ WebXRは **HTTPS** か **localhost** でしか動きません。Meta Quest で�
 | `src/vr.js` `src/hands.js` | WebXR、手による装填とボルト操作 |
 | `src/field.js` `src/snipe.js` | 谷の地形・森・草、谷のモード（風、照準、敵） |
 | `tools/*.py` | テクスチャ・地形・銃・兵士・効果音の生成（Blender の `bpy` を使用） |
+| `src/motion.js` `tools/motion.py` | 工場の兵士と感染者の動き（モーションキャプチャの歩き・走りを混ぜ、足を地面に固定） |
 | `tools/light.py` `tools/props_dump.mjs` | 工場の間接光と影の計算（小物も含める。GPU で約2分半） |
 
 テスト（サーバー起動中に実行。`npm i` と Playwright が必要）：`npm test`
@@ -107,6 +110,7 @@ WebXRは **HTTPS** か **localhost** でしか動きません。Meta Quest で�
 - 工場の地面・壁・金属・木・布と小物、草の実写スキャン：Poly Haven（CC0、`tools/yard.py` と `tools/props.py` で加工）。煙は `tools/smoke.py`、兵士の服は `tools/cloth.py`、自分の袖は `tools/arms.py` で生成
 - テクスチャと空：Poly Haven / ambientCG（CC0、npm `aframe-enviropacks` / `fitout-assets` 経由。後者は `tools/fitout.py` で展開）
 - 戦場の地面・石・コンクリート・麻袋・木板の実写スキャン：Poly Haven（CC0、`tools/scan.py` と `tools/stones.mjs` で加工）
+- 工場の兵士と感染者の動き：[100STYLE](https://zenodo.org/records/8127870)（Ian Mason, Sebastian Starke, Taku Komura、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）と、走りは [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/)（利用自由。The database was created with funding from NSF EIA-0196217）。どちらも `tools/motion.py` で数歩分を切り出し、この人体の大きさに合わせて加工
 - 人体の元データ：MakeHuman（CC0）
 - 銃・建物・効果音：このリポジトリの `tools/` で生成
 - ライブラリ：three.js（MIT）、three-mesh-bvh（MIT）

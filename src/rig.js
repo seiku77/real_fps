@@ -1,6 +1,7 @@
 // Soldier rig: every bone has identity rest rotation, so poses are built directly from world directions.
 import * as THREE from 'three';
 import { patchDyn, ambUniform } from './gfx.js';
+import { Gait } from './motion.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), q1 = Q(), q2 = Q(), q3 = Q(), UP = V(0, 1, 0);
 const basis = (m, d, p) => { a4.copy(p).addScaledVector(d, -p.dot(d)); if (a4.lengthSq() < 1e-8) a4.set(d.y, d.z, d.x).addScaledVector(d, -(d.y * d.x + d.z * d.y + d.x * d.z)); a4.normalize(); a5.crossVectors(d, a4); return m.makeBasis(d, a4, a5); };
@@ -14,7 +15,7 @@ export function frame(n, u, p, s) { const N = V(...n).normalize(), U = V(...u); 
 export class SoldierFactory {
   constructor(glb, meta, tex, gunGeo, gunMat) { this.glb = glb; this.meta = meta; this.tex = tex; this.gunGeo = gunGeo; this.gunMat = gunMat; const e = m => { const R = m.R; return { o: V(...m.o), q: Q().setFromRotationMatrix(new THREE.Matrix4().set(R[0][0], R[0][1], R[0][2], 0, R[1][0], R[1][1], R[1][2], 0, R[2][0], R[2][1], R[2][2], 0, 0, 0, 0, 1)).invert() }; }; this.hand = { R: e(meta.handR), L: e(meta.handL) }; }
   /** the yard has its own uniform; the other places keep the plain one, which the beaches also dress over */
-  yard = null; fine = true;
+  yard = null; fine = true; moves = null;
   make(tint, sick) { return new Soldier(this, tint, sick); }
   /** head and hands without equipment, coloured as sick skin with bloodshot sockets and a bloody mouth */
   skinGeo(g) {
@@ -39,10 +40,14 @@ export class Soldier {
     for (const [n] of names) { const b = new THREE.Bone(); b.name = n; b.position.copy(head[n]); if (parent[n]) { b.position.sub(head[parent[n]]); this.bones[parent[n]].add(b); } else this.root.add(b); this.bones[n] = b; list.push(b); }
     this.root.updateMatrixWorld(true); this.skel = new THREE.Skeleton(list); this.meshes = [];
     const Y = F.fine && F.yard; (Y ? Y.glb : F.glb).scene.traverse(o => { if (!o.isSkinnedMesh) return; const part = sick && o.material.name === 'gear' ? 'skin' : o.material.name; if (sick && (part === 'hard' || part === 'lens')) return; const m = new THREE.SkinnedMesh(part === 'skin' ? F.skinGeo(o.geometry) : o.geometry, Y ? yardMat(part, { ...F.tex, ...Y.tex }, this.amb, tint) : soldierMat(part, F.tex, this.amb, tint, true)); m.part = part; m.bind(this.skel, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.root.add(m); this.meshes.push(m); });
+    if (sick && Y) { // the yard's coat ends below the scarf that the sick do not wear: skin from the collar to the jaw
+      const g = F.throat ??= (() => { const at = n => names.findIndex(b => b[0] === n), R = [[1.435, .000, .082, 'chest', 'chest', 0], [1.475, .006, .070, 'chest', 'neck', .3], [1.52, .014, .060, 'chest', 'neck', .75], [1.565, .022, .056, 'neck', 'head', .35], [1.61, .028, .056, 'neck', 'head', .8], [1.65, .030, .056, 'neck', 'head', 1]], K = 20, P = [], I = [], W = [], C = [], X = []; R.forEach(([y, z, r, a, b, w], i) => { for (let k = 0; k <= K; k++) { const t = k / K * Math.PI * 2, c = Math.cos(t), n = Math.sin(t), m = 1 + .05 * Math.max(0, n) * (Math.abs(c) < .3 ? 1 : 0) + .05 * Math.cos(t * 2); P.push(c * r * m, y, z + n * r * .98 * m); I.push(at(a), at(b), 0, 0); W.push(1 - w, w, 0, 0); const q = .5 + .5 * Math.sin(t * 9 + i * 2.1) * Math.sin(t * 4 + i); C.push(.20 + .05 * q, .205 + .03 * q, .150, .8); if (i && k) { const o = i * (K + 1) + k; X.push(o - K - 2, o - 1, o, o - K - 2, o, o - K - 1); } } });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(X); g.computeVertexNormals(); return g; })(), m = new THREE.SkinnedMesh(g, soldierMat('skin', F.tex, this.amb, null, true)); m.bind(this.skel, new THREE.Matrix4()); m.castShadow = true; m.frustumCulled = false; this.root.add(m); this.meshes.push(m);
+    }
     if (sick) { const g = F.hair ??= (() => { const g = new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * .56), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .035 * Math.sin(x * 23 + z * 9) * Math.sin(z * 31 + y * 13); p.setXYZ(i, x * .083 * k, y * .098 * k, z * .104 * k); } g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 4).fill(1), 4)); return g; })(), m = new THREE.Mesh(g, soldierMat('skin', F.tex, this.amb, null, true)); m.material.color.setRGB(.020, .016, .013); m.material.roughness = .8; m.position.set(0, 1.708, .066).sub(head.head); m.rotation.x = -.16; m.castShadow = true; this.bones.head.add(m); this.hair = m; }
     this.gun = new THREE.Mesh(F.gunGeo, F.gunMat(this.amb)); this.gun.castShadow = true; this.gun.frustumCulled = false; this.root.add(this.gun);
     const L = (a, b) => head[a].distanceTo(head[b]); this.L = { uarm: L('uarmL', 'farmL'), farm: L('farmL', 'handL'), thigh: L('thighL', 'shinL'), shin: L('shinL', 'footL') }; this.W = {}; for (const [n] of names) this.W[n] = Q();
-    this.phase = Math.random(); this.speed = 0; this.crouch = 0; this.aim = 0; this.run = 0; this.pitch = 0; this.dir = V(0, 0, 1); this.kick = 0; this.flinch = V(); this.breath = Math.random() * 6; this.reload = 0; this.tuck = 0; this.fwd = V(0, 0, 1); this.claw = 0; this.swipe = 0; this.turn = 0; this.gp = V(); this.gq = Q(); this.dead = false; this.hipP = V();
+    this.phase = Math.random(); this.speed = 0; this.crouch = 0; this.aim = 0; this.run = 0; this.pitch = 0; this.dir = V(0, 0, 1); this.kick = 0; this.flinch = V(); this.breath = Math.random() * 6; this.reload = 0; this.tuck = 0; this.fwd = V(0, 0, 1); this.claw = 0; this.swipe = 0; this.turn = 0; this.gp = V(); this.gq = Q(); this.dead = false; this.hipP = V(); this.mo = F.fine && F.moves ? new Gait(F.moves, sick) : null;
   }
   setLocal(n) { const b = this.bones[n], p = this.parent[n]; b.quaternion.copy(p ? q3.copy(this.W[p]).invert().multiply(this.W[n]) : this.W[n]); }
   /** model-space joint position from already-solved parents */
@@ -54,6 +59,19 @@ export class Soldier {
   update(dt) {
     if (this.dead) return this.updateRagdoll(dt);
     const R = this.rest, W = this.W, sp = this.speed, run = this.run, cr = this.crouch, t = this.breath += dt; this.kick *= Math.exp(-dt * 16); this.flinch.multiplyScalar(Math.exp(-dt * 7));
+    let bob = 0; if (this.mo) this.mo.pose(this, dt); else bob = this.stride(dt); const am = this.aim;
+    // --- rifle: blend of low-ready, run (port arms) and shouldered
+    const sh = this.jp('uarmR', V()), ch = this.jp('neck', V()); const kk = this.kick; gpA.set(ch.x - .072, ch.y + .035 + this.pitch * .03, ch.z + .30 - kk * .035); gqA.setFromEuler(eu.set(this.pitch + kk * .035, Math.PI, 0, 'YXZ'));
+    gpB.set(sh.x + .075, sh.y - .155, sh.z + .30); gqB.setFromEuler(eu.set(-.62, Math.PI + .30, .12, 'YXZ')); gpC.set(sh.x + .13, sh.y - .215 + bob * 1.4, sh.z + .235); gqC.setFromEuler(eu.set(.42 + Math.sin(this.phase * 12.56) * .04, Math.PI + 1.0 + Math.sin(this.phase * 6.28) * .10, .25, 'YXZ'));
+    if (this.mo) gqC.premultiply(q1.setFromAxisAngle(UP, this.mo.cyaw * .7)); gpB.lerp(gpC, run); gqB.slerp(gqC, run); this.gp.copy(gpB).lerp(gpA, am); this.gq.copy(gqB).slerp(gqA, am); const rl = this.reload; if (rl > 0) { const k = Math.sin(Math.min(1, rl) * Math.PI) ** .6; this.gq.multiply(q1.setFromEuler(eu.set(.30 * k, .12 * k, .45 * k, 'YXZ'))); this.gp.y -= .05 * k; }
+    this.fwd.set(0, 0, -1).applyQuaternion(this.gq); this.grip = (this.grip || V()).copy(this.gp); // where it would point with nothing in the way
+    if (this.tuck > .01) { gqC.setFromEuler(eu.set(1.18, Math.PI + .12, .08, 'YXZ')); this.gq.slerp(gqC, this.tuck); this.gp.lerp(gpC.set(sh.x + .07, sh.y - .17, sh.z + .20), this.tuck); }
+    this.gun.position.copy(this.gp); this.gun.quaternion.copy(this.gq);
+    for (const s of ['L', 'R']) { const sg = s === 'L' ? 1 : -1; W['clav' + s].copy(W.chest).multiply(q1.setFromEuler(eu.set(0, sg * -.12 - (s === 'R' ? .10 * am : 0), s === 'R' ? -.12 * am : 0))); this.setLocal('clav' + s); const g = (this.hold || GUN)[s], h = this.F.hand[s]; const gp = tq.copy(g.p); if (s === 'L' && rl > 0) { const k = Math.sin(Math.min(1, rl) * Math.PI) ** .5; gp.lerp(a3.set(.02, -.26 - .14 * Math.sin(rl * 9), -.05), k); } gp.applyQuaternion(this.gq).add(this.gp); if (s === 'L' && this.brace) gp.copy(this.brace).setY(this.brace.y - cr * .36); const hq = W['hand' + s]; hq.copy(this.gq).multiply(g.q).multiply(h.q); if (this.claw) gp.lerp(a3.set(ch.x + sg * (.17 + .05 * Math.sin(t * 1.3 + sg)), ch.y - .20 + .06 * Math.sin(t * 2.1 + sg * 1.7) + this.swipe * (s === 'R' ? .16 : .05), ch.z + .42 + .06 * Math.sin(t * 1.7 + sg) + this.swipe * (s === 'R' ? .16 : .02)), this.claw); const wr = V().copy(R['hand' + s]).sub(h.o).applyQuaternion(hq).add(gp); this.limb('uarm' + s, 'farm' + s, this.L.uarm, this.L.farm, wr, V(sg * (s === 'R' ? .75 - am * .15 : .45), -1, -.25), 'hand' + s, BACK); this.setLocal('hand' + s); }
+  }
+  /** legs, back and head by rule, everywhere but in the yard */
+  stride(dt) {
+    const R = this.rest, W = this.W, sp = this.speed, run = this.run, cr = this.crouch, t = this.breath;
     // --- gait
     const mv = THREE.MathUtils.clamp(sp / 1.1, 0, 1), S = (sp < .1 ? .5 : .62 + sp * .33) * (1 - cr * .28); this.phase = (this.phase + dt * (sp / S + (sp < .3 ? Math.min(1.6, Math.abs(this.turn) * .9) : 0))) % 1; const st = THREE.MathUtils.lerp(.62, .42, THREE.MathUtils.clamp((sp - 1.6) / 2.6, 0, 1)), stepT = Math.max(mv, Math.min(1, Math.abs(this.turn) * .6));
     const bob = Math.sin(this.phase * Math.PI * 4 + .6) * (.012 + .016 * run) * mv, hipY = R.hips.y - .035 - cr * .40 - run * .045 + bob, lean = .10 + run * .20 + cr * .16, blade = -.42 * (1 - run * .75);
@@ -67,14 +85,7 @@ export class Soldier {
     // --- torso and head
     const br = Math.sin(t * 1.7) * .012, fl = this.flinch; W.spine.setFromEuler(eu.set(lean * .8 + br - this.pitch * .30 + fl.z * .25, blade * .75, fl.x * .22, 'YXZ')); this.setLocal('spine'); W.chest.setFromEuler(eu.set(lean + br - this.pitch * .55 + fl.z * .4 - this.kick * .03, blade * (1 - .35 * this.aim) - Math.sin(this.phase * Math.PI * 2) * .08 * mv, fl.x * .35, 'YXZ')); this.setLocal('chest');
     const am = this.aim; W.neck.setFromEuler(eu.set(.10 + am * .13 - this.pitch * .7, blade * .35 * (1 - am * .3), am * -.05, 'YXZ')); this.setLocal('neck'); W.head.setFromEuler(eu.set(.02 + am * .07 - this.pitch + fl.z * .3, (1 - am) * Math.sin(t * .37) * .28, am * -.17 + fl.x * .3, 'YXZ')); this.setLocal('head');
-    // --- rifle: blend of low-ready, run (port arms) and shouldered
-    const sh = this.jp('uarmR', V()), ch = this.jp('neck', V()); const kk = this.kick; gpA.set(ch.x - .072, ch.y + .035 + this.pitch * .03, ch.z + .30 - kk * .035); gqA.setFromEuler(eu.set(this.pitch + kk * .035, Math.PI, 0, 'YXZ'));
-    gpB.set(sh.x + .075, sh.y - .155, sh.z + .30); gqB.setFromEuler(eu.set(-.62, Math.PI + .30, .12, 'YXZ')); gpC.set(sh.x + .13, sh.y - .215 + bob * 1.4, sh.z + .235); gqC.setFromEuler(eu.set(.42 + Math.sin(this.phase * 12.56) * .04, Math.PI + 1.0 + Math.sin(this.phase * 6.28) * .10, .25, 'YXZ'));
-    gpB.lerp(gpC, run); gqB.slerp(gqC, run); this.gp.copy(gpB).lerp(gpA, am); this.gq.copy(gqB).slerp(gqA, am); const rl = this.reload; if (rl > 0) { const k = Math.sin(Math.min(1, rl) * Math.PI) ** .6; this.gq.multiply(q1.setFromEuler(eu.set(.30 * k, .12 * k, .45 * k, 'YXZ'))); this.gp.y -= .05 * k; }
-    this.fwd.set(0, 0, -1).applyQuaternion(this.gq); this.grip = (this.grip || V()).copy(this.gp); // where it would point with nothing in the way
-    if (this.tuck > .01) { gqC.setFromEuler(eu.set(1.18, Math.PI + .12, .08, 'YXZ')); this.gq.slerp(gqC, this.tuck); this.gp.lerp(gpC.set(sh.x + .07, sh.y - .17, sh.z + .20), this.tuck); }
-    this.gun.position.copy(this.gp); this.gun.quaternion.copy(this.gq);
-    for (const s of ['L', 'R']) { const sg = s === 'L' ? 1 : -1; W['clav' + s].copy(W.chest).multiply(q1.setFromEuler(eu.set(0, sg * -.12 - (s === 'R' ? .10 * am : 0), s === 'R' ? -.12 * am : 0))); this.setLocal('clav' + s); const g = (this.hold || GUN)[s], h = this.F.hand[s]; const gp = tq.copy(g.p); if (s === 'L' && rl > 0) { const k = Math.sin(Math.min(1, rl) * Math.PI) ** .5; gp.lerp(a3.set(.02, -.26 - .14 * Math.sin(rl * 9), -.05), k); } gp.applyQuaternion(this.gq).add(this.gp); if (s === 'L' && this.brace) gp.copy(this.brace).setY(this.brace.y - cr * .36); const hq = W['hand' + s]; hq.copy(this.gq).multiply(g.q).multiply(h.q); if (this.claw) gp.lerp(a3.set(ch.x + sg * (.17 + .05 * Math.sin(t * 1.3 + sg)), ch.y - .20 + .06 * Math.sin(t * 2.1 + sg * 1.7) + this.swipe * (s === 'R' ? .16 : .05), ch.z + .42 + .06 * Math.sin(t * 1.7 + sg) + this.swipe * (s === 'R' ? .16 : .02)), this.claw); const wr = V().copy(R['hand' + s]).sub(h.o).applyQuaternion(hq).add(gp); this.limb('uarm' + s, 'farm' + s, this.L.uarm, this.L.farm, wr, V(sg * (s === 'R' ? .75 - am * .15 : .45), -1, -.25), 'hand' + s, BACK); this.setLocal('hand' + s); }
+    return bob;
   }
   muzzle(out) { return (this.mz ? out.copy(this.mz) : out.set(0, 0, -.52)).applyQuaternion(this.gun.quaternion).add(this.gun.position).applyMatrix4(this.root.matrixWorld); }
   // ---------- ragdoll (verlet)

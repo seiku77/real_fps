@@ -49,8 +49,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline:2px so
 .sheet > div { background:#151916; border-radius:4px; padding:26px 28px; width:min(560px,100%); max-height:100%; overflow:auto }
 .sheet h2 { font-size:28px; margin-bottom:10px }
 .sheet label { display:flex; justify-content:space-between; align-items:center; gap:20px; min-height:48px }
-.sheet select, .sheet input[type=range] { width:180px; flex:none; accent-color:var(--amber) }
+.sheet select, .sheet input[type=range] { width:min(180px,50%); flex:none; accent-color:var(--amber) }
 .sheet select { font:500 16px var(--sans); color:var(--ink); background:#2a302b; border:0; border-radius:3px; padding:9px 10px }
+#fps-note { font-size:14px; color:var(--amber); margin:-4px 0 6px }
 .sheet input[type=checkbox] { width:22px; height:22px; flex:none; accent-color:var(--amber) }
 .sheet dl { display:grid; grid-template-columns:minmax(120px,auto) 1fr; gap:4px 18px; font-size:15px }
 .sheet dt { font-weight:700 } .sheet dd { color:#d6d2c5 }

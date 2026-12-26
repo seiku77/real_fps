@@ -17,6 +17,8 @@ export class Look {
   // ---------------------------------------------------------------- headset on / off
   enter() { G.uFog.value = 1.35; this.shafts.visible = true; this.setTier(2); this.t = this.n = 0; this.cool = 6; }
   leave() { G.uFog.value = 1; G.uProbe.value = 0; this.shafts.visible = false; }
+  /** the headset runs at another speed now: judge again from the best picture */
+  again() { this.setTier(2); this.t = this.n = 0; this.cool = 3; }
   /** 2: everything, 1: no light shafts and stronger foveation, 0: no puddle pictures either */
   setTier(k) { this.tier = k; this.gfx.renderer.xr.setFoveation([1, 1, .6][k]); this.shafts.visible = k > 1 && !this.away; G.uProbe.value = k > 0 && this.ready ? 1 : 0; }
   /** the surroundings seen from the next large puddle (one per frame, so that entering VR does not freeze), with the distance in alpha so that reflections can be traced to the right place */
