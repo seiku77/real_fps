@@ -150,7 +150,7 @@ export class Iwo extends Landing {
 /** the same beach seen from the trench */
 export class Defence extends War {
   static key = 'iwojp'; static front = 'iwo'; me = 'jp'; head = '守備隊'; won = '持久';
-  static kit(lo) { return { ...lo, pri: ['type99', 'type100', 'type99mg', 'juteki'].includes(lo.pri) ? lo.pri : 'type99', sec: 'nambu' }; }
+  static kit(lo) { return { ...lo, pri: ['type99', 'type100', 'type99mg', 'type11', 'juteki'].includes(lo.pri) ? lo.pri : 'type99', sec: 'nambu' }; }
   stages = [
     { name: '引きつけろ', sub: '米軍が上陸した。砂浜の奥へ入るまで撃つな', info() { return this.calm ? '射撃を待て' : `敵 ${this.alive().length}`; }, run(dt) { const g = this.g; if (this.calm) { const E = this.alive(), z = min(...E.map(e => e.pos.z), 99); if (g.stats.shots > 0 || z < 41 || this.T > 26) { this.calm = false; this.say('撃て！', '塹壕から頭を出し過ぎるな', 3); this.g.vr.pulse('left', 1, 200); } } this.wave(dt, 1); } },
     { name: '浜を守れ', sub: '後続が次々に上陸して来る', from: [1, 10.6], info() { return `敵 ${this.left}　突破 ${this.lost} / ${this.most}`; }, run(dt) { this.barrage(dt, by(this.g, 5, 3.8, 2.8), [-60, 60, -14, 8]); this.wave(dt, 2); } },

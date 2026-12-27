@@ -20,7 +20,7 @@ const SHELL = { id: 'shell', name: '弾', o: [{ id: 'buck', name: '散弾', note
 const BIPOD = (m, off) => ({ id: 'bipod', name: '二脚', o: [{ id: 'fold', name: 'たたむ', note: '持ち歩く時の形', m: [m + '_fold'] }, { id: 'open', name: '開く', note: '先が重くなって反動が減るが、取り回しは悪い', f: { rec: .84, ads: 1.10, spr: 1.08 }, m: [m + '_open'] }, ...(off ? [{ id: 'none', name: '外す', note: '重い二脚を外した身軽な形。多くの兵士がこうして使った', f: { rec: 1.08, ads: .86, spr: .94 }, m: [] }] : [])] });
 const DOT = (y, z0, z1, m, sightY) => ({ id: 'dot', name: 'ドットサイト', note: '赤い点を合わせるだけで狙える。少し重い', f: { ads: 1.08 }, m: [m], sightY, vm: 40, lens: { kind: 0, y, z: z0, r: [.0156, .0156], c: .0156, glass: [0, y, z1, .0158, 0xb06a3a, .16] } });
 /** which weapons can be carried in each hand slot */
-export const PRI = ['rifle', 'akm', 'mp5', 'm870', 'm249', 'pkm', 'svd', 'sniper', 'rpg7', 'm79', 'faust', 'juteki', 'garand', 'bar', 'thompson', 'kar98k', 'stg44', 'mp40', 'mg42', 'ppsh', 'type99', 'type100', 'type99mg'], SEC = ['pistol', 'm19', 'sawn', 'colt', 'luger', 'nambu'];
+export const PRI = ['rifle', 'akm', 'mp5', 'm870', 'm249', 'pkm', 'svd', 'sniper', 'rpg7', 'm79', 'faust', 'juteki', 'garand', 'bar', 'thompson', 'kar98k', 'stg44', 'mp40', 'mg42', 'ppsh', 'type99', 'type100', 'type99mg', 'type11'], SEC = ['pistol', 'm19', 'sawn', 'colt', 'luger', 'nambu'];
 export const L_VERT = frame([1, .02, -.22], [.06, 1, .10], [.001, -.066, -.226], -1);
 const L_ANGLE = frame([-.30, .92, .06], [-.62, -.12, -.78], [0, -.014, -.236], -1);
 export const SLOTS = {
@@ -173,6 +173,7 @@ export const SLOTS = {
     SLING('j_sling'), { id: 'finish', name: '銃床の色', o: WOOD },
   ],
   type100: [SLING('h_sling'), { id: 'finish', name: '銃床の色', o: WOOD }],
+  type11: [BIPOD('el'), { id: 'finish', name: '銃床の色', o: WOOD }],
   type99mg: [
     { id: 'bipod', name: '二脚', o: [{ id: 'fold', name: 'たたむ', note: '持ち歩く時の形', m: ['l_fold'] }, { id: 'open', name: '開く', note: '先が重くなって反動が減るが、取り回しは悪い', f: { rec: .84, ads: 1.12, spr: 1.08 }, m: ['l_open'] }] },
     { id: 'finish', name: '銃床の色', o: WOOD },

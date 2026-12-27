@@ -29,7 +29,7 @@ export class Hands {
     if ((d.knob || d.handle) && (!d.open || w.locked)) add('handle', this.handle(w), REACH.handle * (w.locked || w.need ? 1.25 : 1)); if (d.plant && w.planted) add('knob', V().set(.045, 0, .015), .09); if (d.load === 'mag' && w.magIn && !d.single && !d.plant) add('mag', V().copy(d.mag.p), REACH.mag); if (best && this.vr.nearGuard && p.distanceTo(d.L.p) < p.distanceTo(best.at) * .8) return null; return best;
   }
   /** there is room for what the belt offers */
-  empty(w) { return w.d.load === 'tube' ? w.ammo < w.d.cap : !w.magIn; }
+  empty(w) { return w.d.load === 'tube' ? w.ammo < w.d.cap : w.d.rows ? w.d.cap - w.ammo >= 5 : !w.magIn; }
   belt() { const p = this.vr.h.left.grip.p, h = this.vr.head.p; return p.y < h.y - .42 && Math.hypot(p.x - h.x, p.z - h.z) < .48 || !!this.vr.body?.pouch(p); }
   /** left grip pressed. returns true when the hand is now busy */
   press(w, A) {
@@ -55,8 +55,9 @@ export class Hands {
     if (this.job === 'mag') { const dir = d.mout || DOWN, m = V().subVectors(this.at.left, this.s0).dot(dir); w.mag.position.copy(dir).multiplyScalar(clamp(m, 0, PULL)); if (m > PULL) { if (d.dump) w.mag.position.set(0, 0, 0); else { this.take(w, A, false); this.sound('magout'); } vr.eject(w, !d.dump); this.job = null; vr.pulse('left', .6, 35); } }
     if (this.mag) {
       const L = vr.h.left, k = A.held; k.quaternion.copy(L.ray.q).multiply(this.mq); k.position.copy(this.mp).applyQuaternion(L.ray.q).add(L.grip.p); k.updateMatrixWorld(true); const gap = V().copy(d.magAt).applyMatrix4(k.matrixWorld).applyMatrix4(this.inv).distanceTo(d.magAt); if (gap > .10) this.away = true;
-      if (this.away && this.empty(w) && gap < (d.load === 'mag' ? .075 : .10) && (d.load !== 'top' || w.locked)) { const one = this.one; this.mag = null; k.visible = false; if (this.strip.visible) A.toss(this.strip.name, V(.9, 1.5, .3)); vr.insert(w, gp, one ? 1 : 999); vr.pulse('left', .6, 40); }
+      if (this.away && this.empty(w) && gap < (d.load === 'mag' ? .075 : .10) && (d.load !== 'top' || w.locked)) { const one = this.one; this.mag = null; k.visible = false; if (this.strip.visible) A.toss(this.strip.name, V(.9, 1.5, .3)); vr.insert(w, gp, one ? 1 : d.rows ? 5 : 999); vr.pulse('left', .6, 40); }
     }
+    if (d.rows) { w.feeding = w.inHand = !!this.mag && this.mag === w; if (w.inHand) w.mag.visible = false; }
     // a small light on whatever the free hand would take
     const free = vr.h.left.ok && !this.job && !this.mag && !vr.two && !vr.nade && !vr.held('left', 1), f = free ? this.find(w) : null; this.dot.visible = !!f; if (f) this.dot.position.copy(f.at).applyQuaternion(gq).add(gp); if ((f?.k || null) !== this.near) { this.near = f?.k || null; if (f) vr.pulse('left', .15, 12); }
   }
@@ -87,7 +88,7 @@ export class Hands {
   }
   /** what to do next, for the wrist display */
   hint(w) {
-    const d = w.d, r = this.vr.two && this.wants(w) ? '右グリップで' : ''; if (d.plant && !this.mag && w.ammo) return w.planted ? `射程 ${Math.round(w.range)}m` : '下げて地面に据える'; if (this.mag) return d.load === 'tube' ? '弾を下から込める' : this.one ? '弾を上から込める' : d.load === 'top' ? '上から押し込む' : d.single ? '前に構え直す' : d.gone ? '筒先に差し込む' : d.dump ? '後ろから差し込む' : '弾倉を差し込む'; if (d.act === 'pump') return w.need && w.ammo ? (this.vr.two ? '前床を引いて戻す' : '左手で前床を握る') : w.ammo ? 'ポンプ式' : w.reserve ? '腰で弾を取る' : '予備弾なし'; if (d.single && !w.magIn) return w.reserve ? '腰で次の1本を取る' : '予備なし'; if (d.dump || d.gone) return !w.magIn ? (w.reserve ? '腰で弾を取る' : '予備弾なし') : w.ammo ? d.kind : d.turn ? '弾倉を左に開く' : '銃身を下に折る'; if (d.act === 'bolt') { if (w.pose || w.locked) return !w.magIn && w.reserve && w.ammo < d.cap && w.locked ? '腰で弾を取る' : 'ボルトを戻す'; if (w.need) return r + 'ボルトを引く'; return w.ammo ? 'ボルト式' : 'ボルトを引く'; }
+    const d = w.d, r = this.vr.two && this.wants(w) ? '右グリップで' : ''; if (d.rows) return this.mag ? '箱の上から落とす' : w.locked && w.ammo ? r + 'ハンドルを引く' : d.cap - w.ammo >= 5 && w.reserve ? (w.ammo ? '連射（腰でクリップ）' : '腰でクリップ') : w.ammo ? '連射' : '予備弾なし'; if (d.plant && !this.mag && w.ammo) return w.planted ? `射程 ${Math.round(w.range)}m` : '下げて地面に据える'; if (this.mag) return d.load === 'tube' ? '弾を下から込める' : this.one ? '弾を上から込める' : d.load === 'top' ? '上から押し込む' : d.single ? '前に構え直す' : d.gone ? '筒先に差し込む' : d.dump ? '後ろから差し込む' : '弾倉を差し込む'; if (d.act === 'pump') return w.need && w.ammo ? (this.vr.two ? '前床を引いて戻す' : '左手で前床を握る') : w.ammo ? 'ポンプ式' : w.reserve ? '腰で弾を取る' : '予備弾なし'; if (d.single && !w.magIn) return w.reserve ? '腰で次の1本を取る' : '予備なし'; if (d.dump || d.gone) return !w.magIn ? (w.reserve ? '腰で弾を取る' : '予備弾なし') : w.ammo ? d.kind : d.turn ? '弾倉を左に開く' : '銃身を下に折る'; if (d.act === 'bolt') { if (w.pose || w.locked) return !w.magIn && w.reserve && w.ammo < d.cap && w.locked ? '腰で弾を取る' : 'ボルトを戻す'; if (w.need) return r + 'ボルトを引く'; return w.ammo ? 'ボルト式' : 'ボルトを引く'; }
     if (!w.magIn) return w.reserve ? (d.load === 'top' ? '腰でクリップ' : '腰で弾倉を取る') : '予備弾なし'; if (w.locked && w.ammo) return d.long ? r + 'ハンドルを引く' : 'スライドを引く'; if (!w.ammo) return d.load === 'top' ? 'ハンドルを引く' : '弾倉を抜く'; return w.auto ? '連射' : '単射';
   }
 }

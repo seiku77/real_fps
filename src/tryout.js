@@ -11,7 +11,7 @@ const PI = Math.PI, t1 = V(), t2 = V(), FONT = '"Hiragino Sans","Noto Sans JP","
 /** the shooter stands at LINE and fires towards -x; the wall with the weapons is at his right, a little behind */
 const LINE = 26, STAND = [27.6, -30.4], WALL = -33.94;
 /** weapons on the board, column by column from the firing line, top to bottom: the tall ones where their neighbours leave room */
-const RACK = [[.50, ['pistol', 'm19', 'colt', 'luger', 'nambu', 'sawn']], [.96, ['rifle', 'akm', 'type100', 'stg44', 'mp40', 'mp5']], [1.04, ['m249', 'ppsh', 'thompson', 'rpg7', 'm79', 'faust']], [1.22, ['kar98k', 'garand', 'type99', 'm870', 'svd', 'juteki']], [1.42, ['type99mg', 'mg42', 'pkm', 'bar', 'sniper']]];
+const RACK = [[.50, ['pistol', 'm19', 'colt', 'luger', 'nambu', 'sawn']], [.96, ['rifle', 'akm', 'type100', 'stg44', 'mp40', 'mp5']], [1.04, ['m249', 'ppsh', 'thompson', 'rpg7', 'm79', 'faust']], [1.22, ['kar98k', 'garand', 'type99', 'm870', 'svd', 'juteki']], [1.42, ['type99mg', 'mg42', 'pkm', 'bar', 'sniper', 'type11']]];
 const LEFT = 28.36, ROWS = [2.05, 1.75, 1.45, 1.15, .85, .55], FACE = WALL + .17, WIDE = RACK.reduce((n, c) => n + c[0], 0);
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f?.(c.getContext('2d'), w, h); return c; }, picture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
