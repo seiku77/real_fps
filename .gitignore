@@ -3,3 +3,4 @@ __pycache__/
 node_modules/
 _view.html
 _view2.html
+.wrangler/
