@@ -1,8 +1,8 @@
 // The line between players. The room server only brings them together; then each guest talks straight to the host
 // (WebRTC). Those who cannot within a few seconds are carried by the server instead. Above this file it is all one:
 // send(id, message) arrives once and in order, pos(id, bytes) may be lost.
-// the published room server; filled in once it is deployed
-const PUBLISHED = '', LOCAL = 'http://localhost:8787';
+// the published room server (server/)
+const PUBLISHED = 'https://real-fps-rooms.seiku.workers.dev', LOCAL = 'http://localhost:8787';
 const ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }], PATIENCE = 8000, BACKLOG = 4096;
 const WHY = { none: 'その部屋はありません。コードを確かめてください。', full: '部屋が満員です（8人まで）。', version: 'ゲームの版が違います。ページを再読み込みしてください。', replaced: '別の画面で同じ参加者がつながりました。' };
 
