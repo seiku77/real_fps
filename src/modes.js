@@ -85,7 +85,7 @@ class Bombs extends Mode {
 }
 
 /** every weapon once, a new one after a few kills */
-export const LADDER = ['rifle', 'akm', 'stg44', 'mp5', 'm249', 'mg42', 'pkm', 'thompson', 'ppsh', 'mp40', 'type100', 'bar', 'type99mg', 'm870', 'sawn', 'garand', 'svd', 'sniper', 'type99', 'kar98k', 'm19', 'pistol', 'luger', 'colt', 'nambu', 'm79', 'rpg7'];
+export const LADDER = ['rifle', 'akm', 'stg44', 'mp5', 'm249', 'mg42', 'pkm', 'thompson', 'ppsh', 'mp40', 'type100', 'bar', 'type99mg', 'm870', 'sawn', 'garand', 'svd', 'sniper', 'type99', 'kar98k', 'm19', 'pistol', 'luger', 'colt', 'nambu', 'm79', 'faust', 'rpg7'];
 class GunGame extends Mode {
   get aid() { return false; }
   begin() { this.i = 0; this.k = 0; this.need = by(this.g, 1, 1, 2); this.spT = 0; this.give(); const A = this.g.arms; A.cur.g.visible = false; A.cur = A.only; A.cur.g.visible = true; this.say('ガンゲーム', `${this.need}人倒すごとに武器が変わります。全${LADDER.length}種の使用時間を競います`, 5); this.radio(); }
