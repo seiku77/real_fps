@@ -26,7 +26,7 @@ export class Hands {
   /** nearest thing the free left hand could take hold of */
   find(w) {
     const d = w.d, p = this.at.left, dir = d.mout || DOWN; let best = null, s = 1; const add = (k, at, r) => { const n = p.distanceTo(at) / r; if (n < s) { s = n; best = { k, at, n }; } };
-    if ((d.knob || d.handle) && (!d.open || w.locked)) add('handle', this.handle(w), REACH.handle * (w.locked || w.need ? 1.25 : 1)); if (d.load === 'mag' && w.magIn && !d.single) add('mag', V().copy(d.mag.p), REACH.mag); if (best && this.vr.nearGuard && p.distanceTo(d.L.p) < p.distanceTo(best.at) * .8) return null; return best;
+    if ((d.knob || d.handle) && (!d.open || w.locked)) add('handle', this.handle(w), REACH.handle * (w.locked || w.need ? 1.25 : 1)); if (d.plant && w.planted) add('knob', V().set(.045, 0, .015), .09); if (d.load === 'mag' && w.magIn && !d.single && !d.plant) add('mag', V().copy(d.mag.p), REACH.mag); if (best && this.vr.nearGuard && p.distanceTo(d.L.p) < p.distanceTo(best.at) * .8) return null; return best;
   }
   /** there is room for what the belt offers */
   empty(w) { return w.d.load === 'tube' ? w.ammo < w.d.cap : !w.magIn; }
@@ -34,7 +34,7 @@ export class Hands {
   /** left grip pressed. returns true when the hand is now busy */
   press(w, A) {
     const vr = this.vr, d = w.d; if (this.bolt) return false; if (this.empty(w) && this.belt() && w.reserve > 0 && vr.autoT < 0) { if (w.boxed) w.draw(); this.take(w, A, true); this.g.audio.play('cloth*', { gain: .7 }); vr.pulse('left', .35, 30); return true; }
-    const f = this.find(w); if (!f) return false; this.job = f.k; this.cocked = false; this.s0 = this.at.left.clone(); this.last.left.copy(this.at.left); vr.two = false; vr.pulse('left', .4, 25); return true;
+    const f = this.find(w); if (!f) return false; this.job = f.k; this.ky = vr.h.left.grip.p.y; this.cocked = false; this.s0 = this.at.left.clone(); this.last.left.copy(this.at.left); vr.two = false; vr.pulse('left', .4, 25); return true;
   }
   /** put a magazine, clip or single round into the left hand; from the gun it keeps the place it was held at */
   take(w, A, belt, one = w.d.strip === false) {
@@ -51,6 +51,7 @@ export class Hands {
     const vr = this.vr, d = w.d; this.inv.compose(gp, gq, ONE).invert(); for (const s of ['left', 'right']) this.at[s].copy(vr.h[s].grip.p).applyMatrix4(this.inv);
     const s = this.bolt ? 'right' : 'left', D = V().subVectors(this.at[s], this.last[s]); if (this.fresh) { D.set(0, 0, 0); this.fresh = false; } this.last.left.copy(this.at.left); this.last.right.copy(this.at.right); if (d.act === 'pump' && this.manual) this.pump(w, A, D.z);
     if (this.bolt || this.job === 'handle') { if (d.act === 'bolt') this.turnBolt(w, A, D.y, D.z, s); else this.rack(w, A, D.z, s); }
+    if (this.job === 'knob') { const y = vr.h.left.grip.p.y, P = A.post; if (P) { const a = Math.round(w.range); w.range = clamp(w.range + (y - this.ky) * (P.span[1] - P.span[0]) * 2.4, ...P.span); if (Math.round(w.range / 5) !== Math.round(a / 5)) { vr.pulse('left', .2, 10); this.sound('sel', .35); } } this.ky = y; }
     if (this.job === 'mag') { const dir = d.mout || DOWN, m = V().subVectors(this.at.left, this.s0).dot(dir); w.mag.position.copy(dir).multiplyScalar(clamp(m, 0, PULL)); if (m > PULL) { if (d.dump) w.mag.position.set(0, 0, 0); else { this.take(w, A, false); this.sound('magout'); } vr.eject(w, !d.dump); this.job = null; vr.pulse('left', .6, 35); } }
     if (this.mag) {
       const L = vr.h.left, k = A.held; k.quaternion.copy(L.ray.q).multiply(this.mq); k.position.copy(this.mp).applyQuaternion(L.ray.q).add(L.grip.p); k.updateMatrixWorld(true); const gap = V().copy(d.magAt).applyMatrix4(k.matrixWorld).applyMatrix4(this.inv).distanceTo(d.magAt); if (gap > .10) this.away = true;
@@ -86,7 +87,7 @@ export class Hands {
   }
   /** what to do next, for the wrist display */
   hint(w) {
-    const d = w.d, r = this.vr.two && this.wants(w) ? '右グリップで' : ''; if (this.mag) return d.load === 'tube' ? '弾を下から込める' : this.one ? '弾を上から込める' : d.load === 'top' ? '上から押し込む' : d.single ? '前に構え直す' : d.gone ? '筒先に差し込む' : d.dump ? '後ろから差し込む' : '弾倉を差し込む'; if (d.act === 'pump') return w.need && w.ammo ? (this.vr.two ? '前床を引いて戻す' : '左手で前床を握る') : w.ammo ? 'ポンプ式' : w.reserve ? '腰で弾を取る' : '予備弾なし'; if (d.single && !w.magIn) return w.reserve ? '腰で次の1本を取る' : '予備なし'; if (d.dump || d.gone) return !w.magIn ? (w.reserve ? '腰で弾を取る' : '予備弾なし') : w.ammo ? d.kind : d.turn ? '弾倉を左に開く' : '銃身を下に折る'; if (d.act === 'bolt') { if (w.pose || w.locked) return !w.magIn && w.reserve && w.ammo < d.cap && w.locked ? '腰で弾を取る' : 'ボルトを戻す'; if (w.need) return r + 'ボルトを引く'; return w.ammo ? 'ボルト式' : 'ボルトを引く'; }
+    const d = w.d, r = this.vr.two && this.wants(w) ? '右グリップで' : ''; if (d.plant && !this.mag && w.ammo) return w.planted ? `射程 ${Math.round(w.range)}m` : '下げて地面に据える'; if (this.mag) return d.load === 'tube' ? '弾を下から込める' : this.one ? '弾を上から込める' : d.load === 'top' ? '上から押し込む' : d.single ? '前に構え直す' : d.gone ? '筒先に差し込む' : d.dump ? '後ろから差し込む' : '弾倉を差し込む'; if (d.act === 'pump') return w.need && w.ammo ? (this.vr.two ? '前床を引いて戻す' : '左手で前床を握る') : w.ammo ? 'ポンプ式' : w.reserve ? '腰で弾を取る' : '予備弾なし'; if (d.single && !w.magIn) return w.reserve ? '腰で次の1本を取る' : '予備なし'; if (d.dump || d.gone) return !w.magIn ? (w.reserve ? '腰で弾を取る' : '予備弾なし') : w.ammo ? d.kind : d.turn ? '弾倉を左に開く' : '銃身を下に折る'; if (d.act === 'bolt') { if (w.pose || w.locked) return !w.magIn && w.reserve && w.ammo < d.cap && w.locked ? '腰で弾を取る' : 'ボルトを戻す'; if (w.need) return r + 'ボルトを引く'; return w.ammo ? 'ボルト式' : 'ボルトを引く'; }
     if (!w.magIn) return w.reserve ? (d.load === 'top' ? '腰でクリップ' : '腰で弾倉を取る') : '予備弾なし'; if (w.locked && w.ammo) return d.long ? r + 'ハンドルを引く' : 'スライドを引く'; if (!w.ammo) return d.load === 'top' ? 'ハンドルを引く' : '弾倉を抜く'; return w.auto ? '連射' : '単射';
   }
 }

@@ -18,6 +18,7 @@ const VIEW = { // pivot on the weapon (gun space) and distance for each group of
   ppsh: { all: [0, -.05, -.06, 1.12], mag: [0, -.10, -.09, .80], finish: [0, -.05, .06, 1.0] },
   bar: { all: [0, -.03, -.22, 1.34], bipod: [0, -.08, -.62, 1.05], finish: [0, -.03, -.05, 1.12] },
   luger: { all: [0, -.045, -.02, .56], finish: [0, -.05, .02, .50] },
+  juteki: { all: [0, -.02, -.02, .80], finish: [0, -.02, -.02, .80] },
   faust: { all: [0, 0, -.03, 1.3], model: [0, .03, -.10, 1.0], hole: [0, .08, -.10, .50], finish: [0, 0, -.03, 1.3] },
   rpg7: { all: [0, -.02, 0, 1.3], finish: [0, -.03, 0, 1.3] },
   m19: { all: [0, -.045, -.02, .56], finish: [0, -.05, .02, .50] },

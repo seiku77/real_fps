@@ -20,7 +20,7 @@ const SHELL = { id: 'shell', name: '弾', o: [{ id: 'buck', name: '散弾', note
 const BIPOD = (m, off) => ({ id: 'bipod', name: '二脚', o: [{ id: 'fold', name: 'たたむ', note: '持ち歩く時の形', m: [m + '_fold'] }, { id: 'open', name: '開く', note: '先が重くなって反動が減るが、取り回しは悪い', f: { rec: .84, ads: 1.10, spr: 1.08 }, m: [m + '_open'] }, ...(off ? [{ id: 'none', name: '外す', note: '重い二脚を外した身軽な形。多くの兵士がこうして使った', f: { rec: 1.08, ads: .86, spr: .94 }, m: [] }] : [])] });
 const DOT = (y, z0, z1, m, sightY) => ({ id: 'dot', name: 'ドットサイト', note: '赤い点を合わせるだけで狙える。少し重い', f: { ads: 1.08 }, m: [m], sightY, vm: 40, lens: { kind: 0, y, z: z0, r: [.0156, .0156], c: .0156, glass: [0, y, z1, .0158, 0xb06a3a, .16] } });
 /** which weapons can be carried in each hand slot */
-export const PRI = ['rifle', 'akm', 'mp5', 'm870', 'm249', 'pkm', 'svd', 'sniper', 'rpg7', 'm79', 'faust', 'garand', 'bar', 'thompson', 'kar98k', 'stg44', 'mp40', 'mg42', 'ppsh', 'type99', 'type100', 'type99mg'], SEC = ['pistol', 'm19', 'sawn', 'colt', 'luger', 'nambu'];
+export const PRI = ['rifle', 'akm', 'mp5', 'm870', 'm249', 'pkm', 'svd', 'sniper', 'rpg7', 'm79', 'faust', 'juteki', 'garand', 'bar', 'thompson', 'kar98k', 'stg44', 'mp40', 'mg42', 'ppsh', 'type99', 'type100', 'type99mg'], SEC = ['pistol', 'm19', 'sawn', 'colt', 'luger', 'nambu'];
 export const L_VERT = frame([1, .02, -.22], [.06, 1, .10], [.001, -.066, -.226], -1);
 const L_ANGLE = frame([-.30, .92, .06], [-.62, -.12, -.78], [0, -.014, -.236], -1);
 export const SLOTS = {
@@ -136,6 +136,7 @@ export const SLOTS = {
   ],
   bar: [BIPOD('ba', true), { id: 'finish', name: '木部の色', o: WOOD }],
   rpg7: [{ id: 'finish', name: '木部の色', o: WOOD }],
+  juteki: [{ id: 'finish', name: '塗装', o: FINISH }],
   faust: [
     { id: 'model', name: '型', o: [{ id: '60', name: '60型', note: '標準の型。60mまで届く', m: ['fa_sight60'], leaf: 'fa_sight60', speed: 45, maxR: 60 }, { id: '30', name: '30型', note: '初期の軽い型。弾が遅く、30mまで', m: ['fa_sight30'], leaf: 'fa_sight30', speed: 30, maxR: 30, f: { ads: .90, rel: .92 } }, { id: '100', name: '100型', note: '後期の型。弾が速く、100mまで届く。少し重い', m: ['fa_sight100'], leaf: 'fa_sight100', speed: 60, maxR: 100, f: { ads: 1.08 } }] },
     { id: 'hole', name: '照準の穴', o: [{ id: '60', name: '60m', note: '60mに合わせた穴。型の届く距離を超える時は、一番遠い穴になる', hole: 60 }, { id: '30', name: '30m', note: '一番低い穴。近い戦車向け', hole: 30 }, { id: '100', name: '100m', note: '100型だけにある穴。ほかの型では一番遠い穴になる', hole: 100 }] },
