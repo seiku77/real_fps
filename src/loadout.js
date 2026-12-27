@@ -138,7 +138,7 @@ export const SLOTS = {
   rpg7: [{ id: 'finish', name: '木部の色', o: WOOD }],
   juteki: [{ id: 'finish', name: '塗装', o: FINISH }],
   faust: [
-    { id: 'model', name: '型', o: [{ id: '60', name: '60型', note: '標準の型。60mまで届く', m: ['fa_sight60'], leaf: 'fa_sight60', speed: 45, maxR: 60 }, { id: '30', name: '30型', note: '初期の軽い型。弾が遅く、30mまで', m: ['fa_sight30'], leaf: 'fa_sight30', speed: 30, maxR: 30, f: { ads: .90, rel: .92 } }, { id: '100', name: '100型', note: '後期の型。弾が速く、100mまで届く。少し重い', m: ['fa_sight100'], leaf: 'fa_sight100', speed: 60, maxR: 100, f: { ads: 1.08 } }] },
+    { id: 'model', name: '型', o: [{ id: '60', name: '60型', note: '標準の型。60mまで届く', m: ['fa_sight60', 'fa_lever'], leaf: 'fa_sight60', speed: 45, maxR: 60 }, { id: '30', name: '30型', note: '初期の軽い型。弾が遅く、30mまで', m: ['fa_sight30', 'fa_button'], trig: 'fa_button', leaf: 'fa_sight30', speed: 30, maxR: 30, f: { ads: .90, rel: .92 } }, { id: '100', name: '100型', note: '後期の型。弾が速く、100mまで届く。少し重い', m: ['fa_sight100', 'fa_lever'], leaf: 'fa_sight100', speed: 60, maxR: 100, f: { ads: 1.08 } }] },
     { id: 'hole', name: '照準の穴', o: [{ id: '60', name: '60m', note: '60mに合わせた穴。型の届く距離を超える時は、一番遠い穴になる', hole: 60 }, { id: '30', name: '30m', note: '一番低い穴。近い戦車向け', hole: 30 }, { id: '100', name: '100m', note: '100型だけにある穴。ほかの型では一番遠い穴になる', hole: 100 }] },
     { id: 'finish', name: '塗装', o: [{ id: 'std', name: '暗黄色', sw: '#a5813f', note: '大戦後期の標準の塗装' }, ...FINISH.filter(o => ['green', 'gray', 'camo', 'winter'].includes(o.id))] },
   ],
@@ -190,10 +190,11 @@ export function clean(lo) { const r = STANDARD(); for (const k in SLOTS) for (co
 export function resolve(base, k, lo) {
   const f = { rec: 1, spr: 1, ads: 1, rel: 1, loud: 1, dmg: 1 }, d = { ...base, meshes: [...base.core], lens: null, flash: 1, quiet: false, light: false, laser: null, stockZ: 0, sens: .62, strip: base.strip ?? true, tint: null, finish: null, hand: base.set }, mags = [];
   for (const s of SLOTS[k]) {
-    const o = pick(s, lo[s.id]); for (const q in o.f || {}) f[q] *= o.f[q]; d.meshes.push(...(o.m || [])); for (const q of ['lens', 'flash', 'quiet', 'light', 'laser', 'stockZ', 'sens', 'hand', 'L', 'cap', 'strip', 'tip', 'pel', 'cone', 'drag', 'speed', 'rocket', 'leaf', 'hole', 'maxR']) if (o[q] !== undefined) d[q] = q === 'lens' ? { ...o.lens } : o[q];
+    const o = pick(s, lo[s.id]); for (const q in o.f || {}) f[q] *= o.f[q]; d.meshes.push(...(o.m || [])); for (const q of ['lens', 'flash', 'quiet', 'light', 'laser', 'stockZ', 'sens', 'hand', 'L', 'cap', 'strip', 'tip', 'pel', 'cone', 'drag', 'speed', 'rocket', 'leaf', 'hole', 'maxR', 'trig']) if (o[q] !== undefined) d[q] = q === 'lens' ? { ...o.lens } : o[q];
     if (o.dmg) d.shot = o.dmg; if (o.el && d.rocket) d.elev = o.el; if (o.elev === 0) d.elev = 0; if (o.mag) mags.push(o.mag); if (o.bore) d.bore = V(0, 0, o.bore); if (s.id === 'finish') { d.finish = o.c || null; d.tint = o.t || null; }
     if (s.id === 'optic') { const y = o.sightY ?? o.lens?.y ?? -base.ads.y; d.ads = V(-(o.lens?.x || 0), -y, o.adsZ ?? base.ads.z); if (o.vm) d.vmFov = [base.vmFov[0], o.vm]; if (o.adsFov) d.fov = o.adsFov; d.zero = y / (base.long ? 60 : 30); }
   }
+  if (d.single) d.tube = [...base.tube, d.trig]; // the spent tube keeps its lever or its button
   if (d.single) { const th = .5 * Math.asin(Math.min(1, 9.81 * Math.min(d.hole, d.maxR) / d.speed ** 2)), h = .075 + .30 * Math.tan(th); d.elev = th; d.ads = V(0, -(h * Math.cos(th) + .10 * Math.sin(th)), -.20 - h * Math.sin(th) + .10 * Math.cos(th)); } // the eye behind the hole, the hole on the rim of the charge
   d.magMesh = mags[0] || base.magMesh; d.f = f; d.kick = base.kick.map(x => x * f.rec); d.push = base.push * (.35 + .65 * f.rec); d.rot = base.rot * f.rec; d.spread = base.spread * f.spr; d.reload = base.reload * f.rel; d.adsT = (base.adsT || .20) * f.ads; d.dmg = (d.shot || base.dmg) * f.dmg; d.loud = f.loud; return d;
 }

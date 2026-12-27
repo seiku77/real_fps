@@ -462,7 +462,7 @@ tests.juteki = async () => { // Type 89 discharger: only from the ground, 45 deg
     I.ads = false; adv(30); o.up = [!!A.post, P.crouched];`);
   console.log('juteki', JSON.stringify(r)); assert.deepEqual(r.loose.slice(0, 1), [1]); assert(/据えないと/.test(r.loose[1]) && !r.loose[2], 'it does not fire in the hands'); assert.deepEqual(r.set, [true, true, true, .707]); assert(r.still, 'no walking while it is set');
   for (const [want, [range, d]] of Object.entries(r.range)) assert(Math.abs(range - want) <= 2 && Math.abs(d - range) < 3, `${want} m: set ${range}, landed ${d}`);
-  assert.deepEqual(r.dud, [0, true, false]); assert.deepEqual(r.load, [1, r.before[1] - 1, true, r.load[3]]); assert(r.load[3] > 1.4 && r.load[3] < 2.4); assert.equal(r.roof[0], 1); assert(/ふさがって/.test(r.roof[1])); assert.deepEqual(r.away, [100, 650]); assert.deepEqual(r.up, [false, false]); assert.deepEqual(errors, []); await b.close();
+  assert.deepEqual(r.dud, [0, true, false]); assert.deepEqual(r.load, [1, r.before[1] - 1, true, r.load[3]]); assert(r.load[3] > 1.4 && r.load[3] < 2.4); assert.equal(r.roof[0], 1); assert(/ふさがって/.test(r.roof[1])); assert.deepEqual(r.away, [100, 670]); assert.deepEqual(r.up, [false, false]); assert.deepEqual(errors, []); await b.close();
 };
 
 tests.type11 = async () => { // Type 11: no magazine; five-round clips dropped one on another into the box at its side

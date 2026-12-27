@@ -12,11 +12,13 @@ mk(prof([(.0760, .0230), (.1240, .0230), (.1200, .0460), (.0800, .0460)], .0300)
 mk(prof([(-.0480, .0230), (.0520, .0230), (.0480, .0280), (-.0440, .0280)], .0130), 'park', P, .0010, 2)
 for s in SG: mk(cyl((s * .0160, .1000, .0320), X, .0038, .0030, 16), 'steel', P, .0004)
 txt('Achtung! Feuerstrahl!', .0135, (-.0253, -.2200, .0020), 'L', 'red', P); txt('Achtung! Feuerstrahl!', .0135, (.0253, -.2200, .0020), 'R', 'red', P)
-txt('Panzerfaust 60', .0080, (-.0253, .1600, 0), 'L', 'black', P); txt('HASAG  wa  44', .0050, (0, -.3600, .0254), 'T', 'black', P)
+txt('Panzerfaust', .0080, (-.0253, .1600, 0), 'L', 'black', P); txt('HASAG  wa  44', .0050, (0, -.3600, .0254), 'T', 'black', P)
 # one leaf for each model; the eye looks through a hole and lays it on the rim of the charge, so each hole stands at .075 + .30 tan(elevation)
 for name, holes in (('fa_sight30', (('30', .1255),)), ('fa_sight60', (('30', .0970), ('60', .1190))), ('fa_sight100', (('30', .0873), ('60', .1000), ('100', .1167)))):
     mk(prof([(.0988, .0260), (.1012, .0260), (.1012, .1440), (.0988, .1440)], .0210), 'park', name, .0004, 2, [cut(box(0, .1000, z, .0090, .0100, .0076)) for _, z in holes])
     for t, z in holes: txt(t, .0052, (-.0074, .0986, z), 'B', 'white', name)
+# the thirty has no lever: a red button on top of the striker housing
+C = 'fa_button'; mk(prof([(-.0300, .0280), (.0300, .0280), (.0260, .0330), (-.0260, .0330)], .0120), 'park', C, .0009, 2); mk(cyl((0, .0040, .0352), Z_, .0062, .0056, 24), 'red', C, .0010, 2)
 C = 'fa_lever'; mk(prof([(-.0300, .0280), (.0260, .0280), (.0340, .0310), (.0340, .0345), (.0200, .0335), (-.0300, .0325)], .0090), 'steel', C, .0009, 2); mk(cyl((0, -.0300, .0310), X, .0030, .0170, 14), 'steel', C); mk(lathe([(.0040, 0), (.0060, .0005), (.0060, .0025), (.0040, .0030)], (.0090, .0380, .0300), X, 18, True), 'bright', C)
 def warhead(part, y0):
     """hollow charge behind a thin sheet nose; the widest band ends 140 mm ahead of the tube"""
@@ -40,6 +42,7 @@ mk(prof([(-.3180, -.0180), (-.2980, -.0180), (-.2980, .0180), (-.3180, .0180)], 
 zs = np.linspace(-.0520, .0520, 15); mk(sweep([(-.3420 + 9.0 * z * z, z) for z in zs], .0700, .0070), 'jblued', P, .0018, 3, (), 45)  # curved foot that sits on a log or the ground
 mk(cyl((0, -.3280, 0), Y, .0120, .0220, 24), 'jblued', P, .0010, 2)
 [txt(c, .0110, (-.0315, .1500 - i * .0125, 0), 'L', 'mark', P) for i, c in enumerate('八九式')]; txt('昭 17.3', .0060, (0, .0900, .0316), 'T', 'mark', P)
+mk(box(0, .1300, .0315, .0022, .2100, .0005), 'mark', P)  # the line along the top that the firer lays on the target
 K = 'jt_knob'; mk(cyl((.0410, -.0150, 0), X, .0230, .0130, 36), 'steel', K, .0012, 2); knurl((.0410, -.0150, 0), .0230, .0120, 32, K, 'steel', X, .0016); mk(cyl((.0485, -.0150, 0), X, .0060, .0030, 18), 'bright', K); mk(box(.0478, -.0150, .0130, .0012, .0030, .0110), 'white', K)
 C = 'jt_trig'; mk(prof([(-.0700, -.0170), (-.0560, -.0170), (-.0660, -.0480), (-.0760, -.0470)], .0090), 'steel', C, .0016, 2); ring((0, -.0730, -.0560), .0060, .0085, .0030, C, 'steel', 24, X); mk(sweep([(-.0760, -.0610), (-.1100, -.0700), (-.1500, -.0660), (-.1800, -.0520)], .0140, .0030), 'leather', C, .0008, 2, (), 50)
 def shell89(part, y0): mk(lathe([(.0150, 0), (.0196, .0016), (.0196, .0420), (.0238, .0460), (.0246, .0500), (.0246, .1320), (.0200, .1460), (.0130, .1540)], (0, y0, 0), n=44), 'olive', part, 0, 2, (), 36); mk(lathe([(.0244, 0), (.0250, .0006), (.0250, .0100), (.0244, .0106)], (0, y0 + .0520, 0), n=44, close=True), 'copper', part); mk(lathe([(.0128, .1530), (.0122, .1620), (.0080, .1740), (.0040, .1760)], (0, y0, 0), n=32), 'brass', part, 0, 2, (), 40); mk(cyl((0, y0 - .0001, 0), Y, .0070, .0010, 20), 'brass', part)
@@ -97,7 +100,7 @@ if '--view' in sys.argv:  # quick pictures from the side, above and behind
     for k, ms in parts.items():
         for e in ms: mid = e.attributes['mid'].data[0].value; e.materials.clear(); e.materials.append(mats[mid]); o = bpy.data.objects.new(k, e); sc.collection.objects.link(o); obs.setdefault(k, []).append(o)
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.75, .8, .9, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .9; L = bpy.data.lights.new('l', 'SUN'); L.energy = 4; lo = bpy.data.objects.new('l', L); lo.rotation_euler = (.7, -.5, .3); sc.collection.objects.link(lo); c = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', c); sc.collection.objects.link(cam); sc.camera = cam; sc.cycles.samples = 12; sc.render.film_transparent = False; sc.view_settings.view_transform = 'Standard'
-    HIDE = ('_open', '_shot', '_clip', '_strip', 'sight30', 'sight100')
+    HIDE = ('_open', '_shot', '_clip', '_strip', 'sight30', 'sight100', 'button')
     for g in G:
         pre = g[0][:3]
         if only and pre[:2] not in only: continue
