@@ -17,6 +17,7 @@ export class Player {
   /** view climb from a shot; part of it stays and must be pulled back down by hand */
   recoil(d, ads) { const k = ads ? .82 : 1, c = this.crouched ? .8 : 1; this.recVP += d.kick[0] * 21 * k * c * (.85 + Math.random() * .3); this.recVY += (Math.random() * 2 - .85) * d.kick[1] * 19 * k * c; this.shake = Math.min(1, this.shake + .10); }
   damage(n, v, owner) {
+    if (this.g.m?.versus) { if (!this.dead && n > 0) this.g.m.selfHurt(n); return; } // the host's referee keeps the count
     if (this.dead || this.g.state !== 'play') return; n *= this.g.hurtK * this.g.mod.armor; if (this.g.time < (this.safe || 0)) return; this.hp -= n; if (this.hp <= 0 && this.g.mod.wind > 0) { this.g.mod.wind--; this.hp = 60; this.safe = this.g.time + 1.2; this.g.linger(1.4); this.g.hud.pop('不屈', '立ち上がった'); this.g.vr.toast('不屈', '立ち上がった', 1.4); } this.lastHit = this.g.time; this.shake = Math.min(1.4, this.shake + .5); this.recVP += (Math.random() - .3) * .5; this.recVY += (Math.random() - .5) * .6;
     this.g.audio.play('flesh*', { gain: .9 }); if (Math.random() < .5) this.g.audio.play('hurt*', { gain: .7, rate: .95 }); this.g.onHurt(n, v, owner);
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.deadT = 0; this.g.onDeath(); }

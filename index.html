@@ -29,6 +29,8 @@
   <div class="gun"><div class="cnt"><b id="h-ammo"></b><span id="h-res"></span></div><div id="h-boxes" hidden></div><div class="meta"><span id="h-mag"></span><span id="h-wname"></span><span id="h-fmode"></span><span id="h-nade"></span></div></div>
 </section>
 
+<table id="h-board" hidden></table>
+
 <main id="load" class="screen"><h1>第七廃工廠</h1><p>読み込んでいます</p><div id="bar"><i></i></div></main>
 
 <main id="menu" class="screen" hidden>
@@ -37,6 +39,7 @@
   <nav>
     <button id="b-ops" class="go">作戦開始</button>
     <button id="b-modes" data-open="s-modes">モード選択</button>
+    <button id="b-versus">対戦</button>
     <button id="b-custom">武器とカスタマイズ</button>
     <button id="b-vr" disabled>VRで入る</button>
     <button id="b-career" data-open="s-career">戦績と実績</button>
@@ -49,6 +52,26 @@
 
 <main id="pause" class="screen" hidden><h2>一時停止</h2><nav><button id="b-resume" class="go">再開</button><button id="b-custom2">武器とカスタマイズ</button><button data-open="s-set">設定</button><button data-open="s-help">操作方法</button><button id="b-quit">タイトルへ戻る</button></nav></main>
 <main id="over" class="screen" hidden><h2></h2><dl></dl><p></p><nav><button id="b-again" class="go">もう一度</button><button id="b-custom3">武器とカスタマイズ</button><button id="b-menu">タイトルへ戻る</button></nav></main>
+
+<main id="lobby" class="screen" hidden>
+  <h2>対戦</h2>
+  <div id="l-join">
+    <label>名前<input id="l-name" maxlength="12" autocomplete="nickname"></label>
+    <nav>
+      <button id="l-create" class="go">部屋を作る</button>
+      <div class="l-code"><input id="l-code" maxlength="5" placeholder="部屋コード" aria-label="部屋コード" autocomplete="off" autocapitalize="characters"><button id="l-enter">コードで入る</button></div>
+      <button id="l-back">タイトルへ戻る</button>
+    </nav>
+    <p class="note">最大8人の個人戦。同じ部屋の人とは端末どうしが直接つながるため、互いのIPアドレスが分かる場合があります。知り合いと遊んでください。</p>
+  </div>
+  <div id="l-room" hidden>
+    <p class="l-head">部屋コード <b id="l-show"></b><button id="l-copy">招待リンクをコピー</button></p>
+    <ul id="l-list"></ul>
+    <p id="l-state" class="note"></p>
+    <nav><button id="l-start" class="go">開始</button><button id="l-field" class="go">戦場へ</button><button id="l-custom">武器とカスタマイズ</button><button id="l-vr" disabled>VRで入る</button><button id="l-leave">部屋を出る</button></nav>
+  </div>
+  <p id="l-err" class="note" role="alert"></p>
+</main>
 
 <main id="custom" hidden><div class="panel">
   <header><h2>武器とカスタマイズ</h2><div id="c-tabs"><span>主武器</span><div id="c-pri" role="group" aria-label="主武器"></div><span>副武器</span><div id="c-sec" role="group" aria-label="副武器"></div></div><p id="c-note"></p></header>
@@ -86,7 +109,7 @@
 <section id="s-help" class="sheet" hidden role="dialog" aria-label="操作方法"><div>
   <h2>操作方法</h2>
   <h3>キーボードとマウス</h3>
-  <dl><dt>W A S D</dt><dd>移動</dd><dt>Shift</dt><dd>走る</dd><dt>C / Ctrl</dt><dd>屈む</dd><dt>Space</dt><dd>跳ぶ</dd><dt>Q / E</dt><dd>左右に身を乗り出す</dd><dt>左クリック</dt><dd>射撃</dd><dt>右クリック</dt><dd>照準器で狙う</dd><dt>R</dt><dd>装填。残っている弾倉は腰にしまい、次の弾倉に替える（M870とKar98kの1発ずつの装填は、射撃で中断できる）</dd><dt>R を2回</dt><dd>急いで装填。古い弾倉をその場に捨てる。速いが、残っていた弾は失う</dd><dt>装填の途中</dt><dd>武器を替えると、銃はその状態のまま残る。R で続きから始める。弾倉を抜いた後でも、薬室の1発は撃てる</dd><dt>予備の弾倉</dt><dd>右下の棒が1本ずつの残り。弾の多い弾倉から使う。走ったり、撃たれて動揺したりすると装填は遅くなる</dd><dt>B</dt><dd>連射と単射の切り替え</dd><dt>1 / 2 / ホイール</dt><dd>武器の切り替え</dd><dt>G</dt><dd>手榴弾</dd><dt>V</dt><dd>支援を呼ぶ。敵を倒すと、偵察、迫撃砲（狙った場所）、全域砲撃の順に使えるようになる</dd><dt>F</dt><dd>ライト・レーザーの入り切り</dd><dt>Esc</dt><dd>一時停止</dd></dl>
+  <dl><dt>W A S D</dt><dd>移動</dd><dt>Shift</dt><dd>走る</dd><dt>C / Ctrl</dt><dd>屈む</dd><dt>Space</dt><dd>跳ぶ</dd><dt>Q / E</dt><dd>左右に身を乗り出す</dd><dt>左クリック</dt><dd>射撃</dd><dt>右クリック</dt><dd>照準器で狙う</dd><dt>R</dt><dd>装填。残っている弾倉は腰にしまい、次の弾倉に替える（M870とKar98kの1発ずつの装填は、射撃で中断できる）</dd><dt>R を2回</dt><dd>急いで装填。古い弾倉をその場に捨てる。速いが、残っていた弾は失う</dd><dt>装填の途中</dt><dd>武器を替えると、銃はその状態のまま残る。R で続きから始める。弾倉を抜いた後でも、薬室の1発は撃てる</dd><dt>予備の弾倉</dt><dd>右下の棒が1本ずつの残り。弾の多い弾倉から使う。走ったり、撃たれて動揺したりすると装填は遅くなる</dd><dt>B</dt><dd>連射と単射の切り替え</dd><dt>1 / 2 / ホイール</dt><dd>武器の切り替え</dd><dt>G</dt><dd>手榴弾</dd><dt>V</dt><dd>支援を呼ぶ。敵を倒すと、偵察、迫撃砲（狙った場所）、全域砲撃の順に使えるようになる</dd><dt>F</dt><dd>ライト・レーザーの入り切り</dd><dt>Tab（対戦中）</dt><dd>得点表。スマートフォンは左上の順位を押す</dd><dt>Esc</dt><dd>一時停止</dd></dl>
   <h3>敵の種類と燃える物</h3>
   <dl><dt>突撃兵（赤い腕章）</dt><dd>散弾銃で走って来る。近づかれる前に倒す</dd><dt>盾兵</dt><dd>盾は弾を止める。足元や横を撃つか、爆発か、Kar98kやSVDなどの強い小銃を使う</dd><dt>重装兵</dt><dd>胴の装甲が厚い。頭か、爆発を狙う</dd><dt>RPG兵（黄色い腕章）</dt><dd>「RPG！」と出たら、物陰から離れて走る</dd><dt>ガスボンベ</dt><dd>白と赤のボンベは、撃つと少し後に爆発する</dd></dl>
   <h3>モードごとの操作</h3>
