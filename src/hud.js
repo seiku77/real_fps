@@ -8,8 +8,6 @@ export class Hud {
   set(k, v) { if (this.last[k] === v) return; this.last[k] = v; this.c[k].textContent = v; }
   show(v) { this.el.hidden = !v; }
   hit(kill, head, stop) { const h = this.c.hit; h.className = 'hit' + (kill ? ' kill' : stop ? ' stop' : head ? ' head' : ''); this.hitT = kill ? .42 : .16; h.style.opacity = 1; }
-  /** the name of the man who fell, on black; nothing: take it away */
-  fallen(name, years = '') { const e = this.fell ??= document.getElementById('h-fallen'); e.innerHTML = ''; this.el.classList.toggle('dark', !!name); if (!name) return; const a = document.createElement('b'), b = document.createElement('span'); a.textContent = name; b.textContent = years; e.append(a, b); this.g.vr?.toast(name, years, 3); }
   msg(t, sub = '', time = 3.4) { this.c.msg.innerHTML = ''; const a = document.createElement('b'), b = document.createElement('span'); a.textContent = t; b.textContent = sub; this.c.msg.append(a, b); this.c.msg.classList.add('on'); clearTimeout(this.mt); this.mt = setTimeout(() => this.c.msg.classList.remove('on'), time * 1000); this.g.vr?.toast(t, sub, time); }
   feed(t) { const d = document.createElement('div'); d.textContent = t; this.c.feed.prepend(d); while (this.c.feed.children.length > 4) this.c.feed.lastChild.remove(); setTimeout(() => d.remove(), 3600); }
   /** short news under the crosshair: a name and what it is worth */
@@ -19,7 +17,7 @@ export class Hud {
   }
   hurtFrom(p, warn) { const i = document.createElement('i'); if (warn) i.className = 'warn'; this.c.dirs.append(i); this.dirs.push({ i, p: p.clone(), t: 1.4 }); if (this.dirs.length > 5) this.dirs.shift().i.remove(); }
   update(dt) {
-    const g = this.g, w = g.arms.cur, P = g.player; this.set('ammo', String(w.ammo)); this.set('res', g.m?.endless ? '∞' : String(w.reserve)); this.boxes(w); this.set('wname', w.d.name); this.set('fmode', fireMode(w)); this.set('nade', '手榴弾 ' + g.arms.nades); { const r = g.m?.real; this.set('mag', r && r.look > 0 && (g.arms.rel < 0 || g.arms.plan?.look) ? '弾倉 ' + r.ammo : ''); } this.c.ammo.classList.toggle('low', w.ammo <= w.d.cap * .25);
+    const g = this.g, w = g.arms.cur, P = g.player; this.set('ammo', String(w.ammo)); this.set('res', g.m?.endless ? '∞' : String(w.reserve)); this.boxes(w); this.set('wname', w.d.name); this.set('fmode', fireMode(w)); this.set('nade', '手榴弾 ' + g.arms.nades); this.c.ammo.classList.toggle('low', w.ammo <= w.d.cap * .25);
     const hp = Math.round(P.hp); if (this.last.hp !== hp) { this.last.hp = hp; this.c.hp.style.transform = `scaleX(${hp / 100})`; this.c.hp.parentNode.classList.toggle('low', hp < 40); }
     const sc = g.away && !P.dead && g.arms.ads > .5 && g.snipe.scoped(w); this.c.scope.hidden = !sc; if (g.input.touch && this.last.tb !== !!sc) { this.last.tb = !!sc; for (const [k, a, b] of [['swap', '武器', '倍率'], ['torch', 'ライト', '測距'], ['jump', '跳ぶ', '息止め']]) $('.tb-' + k).textContent = sc ? b : a; } if (sc) { const L = g.snipe.lines(w), k = L.join('|') + '|' + Math.round(g.snipe.air * 40); if (k !== this.last.sc) { this.last.sc = k; this.c.scope.innerHTML = L.filter(Boolean).map((t, i) => i ? `<span>${t}</span>` : `<b>${t}</b>`).join('') + `<i style="transform:scaleX(${g.snipe.air.toFixed(3)})"></i>`; } }
     if (g.away) { const [a, b] = g.snipe.status(); this.set('obj', a); this.set('sub', b); } else if (g.m) { const [a, b] = g.m.status(); this.set('obj', a); this.set('sub', b); } else { const r = g.range; this.set('obj', r.wait > 0 ? '準備' : fmt(r.time)); this.set('sub', `命中 ${r.hits}　得点 ${r.points}`); }

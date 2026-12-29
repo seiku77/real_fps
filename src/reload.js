@@ -56,11 +56,6 @@ export function planMag(A, w, { fast = false, from, k0 = 0, stress = 0 }) {
   if (d.charge && (P.stage === 2 || (!d.belt && w.locked && (empty || !w.magIn)))) rack();
   go(long ? .40 : P.turn && !d.draw && !d.tug ? .12 : .30, d.L); P.end = path.t; P.work.push([P.end, 1]); P.E.sort((a, b) => a.t - b.t); return P;
 }
-/** a look at how many are left: the magazine comes down a little way and goes back */
-export function planLook(A, w, from) {
-  const d = w.d, dir = d.well || d.mout || DOWN, path = new Path(from), P = { box: true, look: true, k0: 0, E: [], J: [], work: [[0, 1]], path, stage: 0 }, R = d.rock, low = R ? hold(d, V(), R[1] * .8, 0, 0, R[0]) : hold(d, V().copy(dir).multiplyScalar(d.long ? .050 : .042), .08), on = f => P.E.push({ t: path.t, f });
-  path.to(.36, hold(d)); on(() => { P.car = true; A.audio.play('magout', { gain: .45 }); }); path.to(.22, low); path.wait(.62); path.to(.18, hold(d)); on(() => { P.car = false; A.audio.play('magin', { gain: .55 }); A.jerk(.5); }); path.to(.36, d.L); P.end = path.t; P.work.push([P.end, 1]); return P;
-}
 /** moves time on. o: takes the pose of the left hand. returns the turn of the gun: how far into the work it is, and 0..1 rolled over for a handle on the far side */
 export function runMag(P, A, w, dt, o) {
   const d = w.d, s = A.rel += dt; while (P.E.length && s >= P.E[0].t) P.E.shift().f(); P.path.at(Math.min(s, P.end), o); const m = w.mag;

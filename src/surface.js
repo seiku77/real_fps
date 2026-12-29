@@ -58,7 +58,7 @@ const GROUND = { pars: SCAN(true), map: /* glsl */`{ vec3 mk=texture2D(tMask,vec
 
 /** starts all downloads; the result builds the materials once the mask of the ground is there */
 export async function surfaces(A, lite) {
-  const N = lite ? 1024 : 2048, L = ['litter', 'dirt', 'gravel', 'asphalt', 'slab'].map(n => '../yard/g_' + n), Y = n => A.set(n, 'yard');
+  const N = lite ? 1024 : 2048, L = ['litter', 'dirt', 'gravel', 'asphalt', 'slab'].map(n => 'yard/g_' + n), Y = n => A.set(n, 'yard');
   const [brick, conc, conc2, metal, wood, fabric, gc, gn] = await Promise.all([Y('brick'), Y('conc2'), Y('conc'), Y('metal'), Y('wood'), Y('fabric'), stack(L, '_c', N, { srgb: true, an: lite ? 2 : 8 }), stack(L, '_n', N, { an: lite ? 1 : 4 })]);
   return mask => {
     const v = (...a) => ({ value: new THREE.Vector3(...a) }), mk = (set, look, key, k, uniforms = {}) => patchLevel(new THREE.MeshStandardMaterial({ ...set, roughness: 1, metalness: 0 }), { look, key, uniforms: { uK: k, ...uniforms } });
