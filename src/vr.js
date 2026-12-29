@@ -4,7 +4,7 @@ import { G, patchDyn } from './gfx.js';
 import { DEFS, fireMode, FREE as FREE_L, FREE_ARM, wristTurn } from './weapons.js';
 import { SLOTS, PRI, SEC, pick, stats } from './loadout.js';
 import { Hands } from './hands.js';
-import { MODES, modeOf, bestKey } from './modes.js';
+import { MENU, bestKey } from './modes.js';
 import { CALLS } from './support.js';
 import { Body } from './body.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), { clamp } = THREE.MathUtils, UP = V(0, 1, 0);
@@ -132,7 +132,7 @@ export class VR {
   swap(A) { const n = A.other; A.cur.g.visible = false; A.cur = n; n.g.visible = true; n.mag.visible = n.d.load !== 'mag' || n.d.gone ? n.ammo > 0 : n.magIn; this.two = false; this.hands.reset(); this.g.audio.play('cloth*', { gain: .8 }); }
   // ---------------------------------------------------------------- displays
   watchDraw(w, A, P) {
-    const g = this.g, d = w.d, L = this.h.left, m = this.watch.m; m.visible = L.ok && !g.bare; const hl = A.hand.L; const real = this.body.on; if (this.strap) this.strap.visible = real; m.scale.setScalar(real ? .86 : 1); m.position.set(real ? .034 : .053, 0, .118); m.quaternion.copy(hl.quaternion); if (A.leftFree) { m.position.sub(ELB).applyQuaternion(ARM).add(ELB); m.quaternion.multiply(ARM); } this.body.bend(hl, m.position, m.quaternion); m.position.applyQuaternion(hl.quaternion).add(hl.position); m.quaternion.multiply(WATCH); const top = g.away || g.m ? (g.m || g.snipe).status()[0].replace('　', ' ') : g.mode === 'range' ? (g.range.wait > 0 ? '準備' : Math.ceil(g.range.time) + '秒') : '待機', goal = g.m?.status()[1] || '', hp = Math.round(P.hp), aid = g.support.level, hint = aid && g.time % 6 < 2 && w.ammo ? `${CALLS[aid].name}：耳元で左トリガー` : goal && (g.time % 4 < 2.4 || w.ammo) ? goal : !g.set.vrAuto || this.hands.mag ? this.hands.hint(w) : !w.magIn ? '装填中' : w.locked ? (w.ammo ? 'Aで初弾装填' : 'Bで装填') : w.need ? (w.ammo ? (d.act === 'pump' ? '次弾を装填中' : 'ボルト操作中') : 'Bで装填') : fireMode(w);
+    const g = this.g, d = w.d, L = this.h.left, m = this.watch.m; m.visible = L.ok && !g.bare; const hl = A.hand.L; const real = this.body.on; if (this.strap) this.strap.visible = real; m.scale.setScalar(real ? .86 : 1); m.position.set(real ? .034 : .053, 0, .118); m.quaternion.copy(hl.quaternion); if (A.leftFree) { m.position.sub(ELB).applyQuaternion(ARM).add(ELB); m.quaternion.multiply(ARM); } this.body.bend(hl, m.position, m.quaternion); m.position.applyQuaternion(hl.quaternion).add(hl.position); m.quaternion.multiply(WATCH); const [head, goal] = g.m?.watch() || ['待機', ''], top = head.replace('　', ' '), hp = Math.round(P.hp), aid = g.support.level, hint = aid && g.time % 6 < 2 && w.ammo ? `${CALLS[aid].name}：耳元で左トリガー` : goal && (g.time % 4 < 2.4 || w.ammo) ? goal : !g.set.vrAuto || this.hands.mag ? this.hands.hint(w) : !w.magIn ? '装填中' : w.locked ? (w.ammo ? 'Aで初弾装填' : 'Bで装填') : w.need ? (w.ammo ? (d.act === 'pump' ? '次弾を装填中' : 'ボルト操作中') : 'Bで装填') : fireMode(w);
     this.watch.draw([top, hp, w.ammo, w.reserve, w.spares, hint, A.nades, w.magIn].join(), (x, W, H) => { x.fillStyle = '#0a0d0c'; x.beginPath(); x.roundRect(0, 0, W, H, 36); x.fill(); x.fillStyle = '#b9c9b4'; x.font = `600 ${H * .15}px ${FONT}`; x.textBaseline = 'alphabetic'; x.fillText(top, W * .07, H * .23); x.textAlign = 'right'; x.fillText('手榴弾 ' + A.nades, W * .93, H * .23); x.textAlign = 'left'; x.font = `600 ${H * .42}px ${FONT}`; x.fillStyle = w.ammo <= w.d.cap / 4 ? '#ffab5c' : '#eef5ea'; x.fillText(w.ammo, W * .07, H * .63); const a = x.measureText(w.ammo).width; x.font = `500 ${H * .17}px ${FONT}`; x.fillStyle = '#92a08e'; x.fillText(g.m?.endless ? '/ ∞' : `/ ${w.reserve}${w.boxed && w.spares ? `（${w.spares}本）` : ''}`, W * .09 + a, H * .63); x.fillText(hint, W * .07, H * .83); x.fillStyle = '#26302a'; x.fillRect(W * .07, H * .89, W * .86, H * .045); x.fillStyle = hp < 40 ? '#ff6a4d' : '#a9c79d'; x.fillRect(W * .07, H * .89, W * .86 * hp / 100, H * .045); });
   }
   /** in the yard the display is a thing on a strap, and only lights up for the eyes */
@@ -155,9 +155,18 @@ export class VR {
   }
   /** the list of players changed */
   lobby() { if (this.on && this.g.state === 'lobby') { const at = this.placePanel; this.menu('lobby'); this.placePanel = at; } }
-  /** fifteen modes on a page; the line below explains the one that is pointed at */
-  modeMenu(page = 0) {
-    const g = this.g; this.rows = null; this.title = `モード選択　${page + 1} / ${Math.ceil(MODES.length / 15)}`; this.btns = MODES.slice(page * 15, page * 15 + 15).map((m, i) => ({ t: m.name, f: () => g.start(m.key), x: .05 + (i % 3) * .305, y: .205 + (i / 3 | 0) * .099, w: .29, h: .087, big: true, tip: m.text, best: g.set.best[bestKey(m.key, g.set.diff)] })); this.btns.push({ t: page ? '前のページ' : '次のページ', f: () => this.modeMenu(+!page), x: .05, y: .205 + 5 * .099, w: .29, h: .087, tip: ' ' }, { t: '戻る', f: () => this.menu('menu'), x: .66, y: .205 + 5 * .099, w: .29, h: .087, tip: ' ' }); this.foot = []; this.paint(-1);
+  /** every entry of the list on one page; the line below explains the one that is pointed at */
+  modeMenu() {
+    const items = MENU.map(it => it.modes.length < 2 ? this.modeButton(it.modes[0], it.name) : { t: it.name + ' ▸', f: () => this.kindMenu(it), tip: it.modes.map(m => m.kind).join(' ／ ') });
+    this.grid('モード選択', items, () => this.menu('menu'));
+  }
+  /** the modes that share one name */
+  kindMenu(it) { this.grid(it.name, it.modes.map(m => this.modeButton(m, m.kind)), () => this.modeMenu()); }
+  modeButton(m, t) { const g = this.g; return { t, f: () => g.start(m.key), tip: m.text, best: g.set.best[bestKey(m.key, g.set.diff)] }; }
+  /** three to a row, and the way back under them */
+  grid(title, items, back) {
+    const at = i => ({ x: .05 + (i % 3) * .305, y: .205 + (i / 3 | 0) * .099, w: .29, h: .087 }); this.rows = null; this.title = title; this.foot = [];
+    this.btns = [...items.map((b, i) => ({ ...b, ...at(i), big: true })), { t: '戻る', f: back, tip: ' ', ...at(17) }]; this.paint(-1);
   }
   /** all weapons on one page: main weapons first, then side arms */
   gunMenu() {

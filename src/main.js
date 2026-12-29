@@ -12,13 +12,13 @@ import { Ballistics, Arms, Grenades } from './weapons.js';
 import { Player } from './player.js';
 import { Range } from './range.js';
 import { Input } from './input.js';
-import { Hud, fmt } from './hud.js';
+import { Hud } from './hud.js';
 import { VR } from './vr.js';
 import { Look } from './look.js';
 import { Custom } from './custom.js';
 import { Field } from './field.js';
-import { Snipe, AWAY, POST } from './snipe.js';
-import { MODES, PLACES, modeOf, bestKey, isNight, rules } from './modes.js';
+import { Snipe } from './snipe.js';
+import { MODES, MENU, PLACES, bestKey, isNight, rules } from './modes.js';
 import { clean } from './loadout.js';
 import { Gas } from './gas.js';
 import { Support } from './support.js';
@@ -72,19 +72,19 @@ export class Game {
   go(s) {
     this.state = s; if (s !== 'custom') this.custom?.hide(); document.body.dataset.state = s; for (const id of ['load', 'menu', 'pause', 'over', 'custom', 'lobby']) $('#' + id).hidden = id !== s; const play = s === 'play'; this.hud?.show((play || s === 'pause') && !this.vr?.on); this.audio.hush(!play); if (this.input) { this.input.el.hidden = !(play && this.input.touch); if (!play) this.input.unlock(); } this.arms && (this.arms.root.visible = !this.m?.pilot && (play || s === 'pause' || (s === 'over' && !this.player.dead))); this.extras?.forEach(e => { e.root.visible = s === 'menu' || s === 'lobby'; }); this.vr?.menu(s);
   }
-  get away() { return AWAY.has(this.mode) && this.level !== this.yard; }
+  get away() { return !!this.m?.far; }
   /** first visit to the valley, or to a mode with models of its own: fetch and build everything behind the loading screen */
   async prepare(mode, vale) {
     const K = rules(mode), what = vale && !this.field?.ready ? '谷を準備しています' : K.wait; this.go('load'); $('#load p').textContent = what; this.vr.toast(what, '少しお待ちください', 30); await new Promise(r => setTimeout(r, 60));
     try { await Promise.all([vale && this.valley(), K?.need?.(this)]); if (vale) this.stage(this.field); try { await this.gfx.renderer.compileAsync(this.gfx.scene, this.gfx.camera); } catch { /* compiled on first use */ } this.vr.toastT = 0; this.start(mode); } catch (e) { console.error(e); this.stage(this.yard); this.go('menu'); $('#vr-note').textContent = 'モードを読み込めませんでした。通信を確かめて、もう一度押してください。'; this.vr.toast('モードを読み込めませんでした', 'もう一度選んでください', 5); }
   }
   /** a magnified scope is needed out here; the saved choice stays as it is */
-  arm() { const A = this.arms; if (this.mode !== 'defend' && !(A.pri.d.lens?.kind >= 2)) A.setLoadout({ ...A.lo, pri: 'sniper' }); for (const w of Object.values(A.w)) w.setZoom(w.zoom, this.vr.on ? 26 : 47); }
+  arm() { const A = this.arms; if (this.m.scope && !(A.pri.d.lens?.kind >= 2)) A.setLoadout({ ...A.lo, pri: 'sniper' }); for (const w of Object.values(A.w)) w.setZoom(w.zoom, this.vr.on ? 26 : 47); }
   zooming() { const A = this.arms; return A.ads > .4 && !!A.cur.d.lens?.zoom; }
   start(mode) {
-    const far = AWAY.has(mode), K = rules(mode), vale = far || !!K?.valley; if ((vale && !this.field?.ready) || (K?.need && !this.hangar)) { this.audio.start(); this.prepare(mode, vale); return; } if (far) this.snipe ??= new Snipe(this); document.querySelectorAll('.sheet').forEach(s => { s.hidden = true; });
+    const K = rules(mode), vale = !!K.valley; if ((vale && !this.field?.ready) || (K?.need && !this.hangar)) { this.audio.start(); this.prepare(mode, vale); return; } if (K.far) this.snipe ??= new Snipe(this); document.querySelectorAll('.sheet').forEach(s => { s.hidden = true; });
     this.audio.start(); foley(this.audio); this.mode = mode; this.clear(); this.stage(vale ? this.field : this.yard); this.house(); this.gfx.setNight(isNight(mode)); this.level.light?.(); this.torch = false; this.player.reset(); this.equip(K?.kit?.(this.set.loadout) || this.set.loadout); this.arms.reset(); this.wave = 0; this.queue = 0; this.next = 4; this.stats = { shots: 0, hits: 0, heads: 0, kills: 0, time: 0 }; this.go('play'); if (!this.vr.on) this.input.lock(); this.gfx.fx.dead = 0; this.slow = 1; this.arm0();
-    if (far) { const P = this.player; P.pos.copy(POST); P.yaw = 0; P.head.copy(POST).setY(POST.y + 1.66); this.arm(); if (this.vr.on) this.vr.turned(); this.range.show(false); this.snipe.start(mode); } else if (mode === 'range') { this.range.start(); for (const w of Object.values(this.arms.w)) w.reserve = w.d.long ? 600 : 200; this.hud.msg('射撃訓練', '90秒間、立ち上がる鋼板を撃ち倒してください'); } else { this.range.show(false); this.m = new K(this); this.career.begin(); this.m.begin(); if (this.m.gas && !vale) this.gas.scatter(); if (this.m.pilot) this.arms.root.visible = false; } this.hud.el.classList.toggle('bare', this.bare);
+    this.m = new K(this); this.career.begin(); this.m.begin(); if (this.m.gas && !vale) this.gas.scatter(); if (this.m.pilot) this.arms.root.visible = false; this.hud.el.classList.toggle('bare', this.bare);
   }
   equip(lo) { if (JSON.stringify(this.arms.lo) !== JSON.stringify(clean(lo))) this.arms.setLoadout(lo); }
   clear() { this.m?.clear(); this.m = null; this.enemies.forEach(e => e.remove()); this.enemies = []; this.gas?.clear(); this.support?.clear(); this.booms = []; this.lingerT = 0; this.ball.clear(); this.arms.sweep(); this.nades.clear(); this.fx.clear(); this.look.clear(); this.hud.clear(); this.snipe?.clear(); this.throwT = -1; this.input.crouchT = false; }
@@ -94,15 +94,15 @@ export class Game {
   arm0() { for (const w of Object.values(this.arms.w)) w.setZoom(w.zoom, this.vr.on ? 26 : 47); }
   /** a match between people; the others come and go with the session */
   versus(m) {
-    this.audio.start(); foley(this.audio); document.querySelectorAll('.sheet').forEach(s => { s.hidden = true; }); this.mode = 'versus'; this.clear(); this.stage(this.yard); this.house(); this.gfx.setNight(false); this.torch = false; this.player.reset(); this.equip(tidy(this.set.loadout)); this.arms.reset(); this.stats = { shots: 0, hits: 0, heads: 0, kills: 0, time: 0 }; this.range.show(false); this.m = m; this.go('play'); if (!this.vr.on) this.input.lock(); this.gfx.fx.dead = 0; this.slow = 1; this.arm0(); this.hud.el.classList.remove('bare'); m.begin();
+    this.audio.start(); foley(this.audio); document.querySelectorAll('.sheet').forEach(s => { s.hidden = true; }); this.mode = 'versus'; this.clear(); this.stage(this.yard); this.house(); this.gfx.setNight(false); this.torch = false; this.player.reset(); this.equip(tidy(this.set.loadout)); this.arms.reset(); this.stats = { shots: 0, hits: 0, heads: 0, kills: 0, time: 0 }; this.m = m; this.go('play'); if (!this.vr.on) this.input.lock(); this.gfx.fx.dead = 0; this.slow = 1; this.arm0(); this.hud.el.classList.remove('bare'); m.begin();
     if (tidy(this.set.loadout).pri !== this.set.loadout.pri) this.hud.feed('対戦では使えない武器のため、標準の小銃に持ち替えました');
   }
   versusEnd(r) { this.result = { ...r, best: r.score }; $('#over h2').textContent = r.title; this.rows(r.rows); $('#over p').textContent = r.note; this.slow = 1; this.go('over'); }
   rows(list) { $('#over dl').replaceChildren(...list.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; })); }
   /** out of the field, still in the room */
   toRoom() { this.home(); this.go('lobby'); }
-  home() { this.clear(); this.stage(this.yard); this.gfx.setNight(false); this.house(); this.torch = false; this.equip(this.set.loadout); this.range.show(false); this.gfx.fx.dead = 0; }
-  toMenu() { this.lobby?.leave(); if (this.state === 'pause') this.career.save(); this.clear(); this.stage(this.yard); this.gfx.setNight(false); this.house(); this.torch = false; this.equip(this.set.loadout); this.range.show(false); this.gfx.fx.dead = 0; this.go('menu'); }
+  home() { this.clear(); this.stage(this.yard); this.gfx.setNight(false); this.house(); this.torch = false; this.equip(this.set.loadout); this.gfx.fx.dead = 0; }
+  toMenu() { this.lobby?.leave(); if (this.state === 'pause') this.career.save(); this.clear(); this.stage(this.yard); this.gfx.setNight(false); this.house(); this.torch = false; this.equip(this.set.loadout); this.gfx.fx.dead = 0; this.go('menu'); }
   onDeath() { this.arms.root.visible = false; this.audio.ringing(.8); this.slow = .35; this.endT = 2.6; }
   /** the end of a wave: a moment in slow motion */
   linger(t = .85) { if (this.set.slowmo && this.state === 'play' && !this.player.dead) this.lingerT = t; }
@@ -111,9 +111,9 @@ export class Game {
   /** a danger that must be seen at once */
   warn(t, p) { if (this.bare) return; this.hud.pop(t, '', true); this.hud.hurtFrom(p, true); this.audio.play('beep', { gain: .5, rate: 1.5, vary: 0 }); this.vr.toast(t, '', .8); this.vr.pulse('left', .8, 120); }
   finish(win) {
-    const s = this.stats, acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0, r = this.mode === 'range', far = this.away; const own = this.m?.result(win, acc); if (own && s.bonus) { own.score += s.bonus; own.rows.push(['ボーナス', s.bonus]); } const rows = own ? own.rows : far ? this.snipe.rows(acc) : [['得点', this.range.points], ['命中', this.range.hits + '枚'], ['命中率', acc + '%'], ['頭部命中', s.heads]];
-    const key = bestKey(this.mode, this.set.diff), score = own ? own.score : far ? this.snipe.points + s.heads * 100 * (this.mode !== 'long') : this.range.points, old = this.set.best[key] || 0; if (score > old) { this.set.best = { ...this.set.best, [key]: score }; this.save(); } if (r || this.mode === 'long') this.audio.play('beep', { gain: .8, rate: .8, vary: 0 });
-    rows.push(...this.career.finish(this.mode, score, win)); this.result = { title: own ? own.title : r || this.mode === 'long' ? '訓練終了' : far && win ? '任務完了' : far && !this.player.dead ? this.mode === 'defend' ? '防衛線を突破された' : '時間切れ' : win ? '制圧完了' : '戦死', rows, best: Math.max(score, old), score }; $('#over h2').textContent = this.result.title; this.rows([...rows, ['スコア', score], ['自己ベスト', this.result.best]]); this.result.note = own?.note || ''; $('#over p').textContent = this.result.note; this.slow = 1; this.go('over');
+    const s = this.stats, acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0, own = this.m.result(win, acc), rows = own.rows; if (s.bonus) { own.score += s.bonus; rows.push(['ボーナス', s.bonus]); }
+    const key = bestKey(this.mode, this.set.diff), score = own.score, old = this.set.best[key] || 0; if (score > old) { this.set.best = { ...this.set.best, [key]: score }; this.save(); } if (this.m.chime) this.audio.play('beep', { gain: .8, rate: .8, vary: 0 });
+    rows.push(...this.career.finish(this.mode, score, win)); this.result = { title: own.title, rows, best: Math.max(score, old), score }; $('#over h2').textContent = this.result.title; this.rows([...rows, ['スコア', score], ['自己ベスト', this.result.best]]); this.result.note = own.note || ''; $('#over p').textContent = this.result.note; this.slow = 1; this.go('over');
   }
   menuSetup() {
     const on = (id, f) => $(id).addEventListener('click', () => { this.audio.start(); f(); }); this.modeList(on); on('#b-ops', () => this.start('ops')); on('#b-resume', () => this.resume()); on('#b-quit', () => this.toMenu()); on('#b-again', () => this.lobby.ses ? this.lobby.back() : this.start(this.mode)); on('#b-menu', () => this.toMenu()); on('#b-vr', () => this.vr.enter()); for (const b of ['#b-custom', '#b-custom2', '#b-custom3']) on(b, () => this.custom.show());
@@ -123,7 +123,7 @@ export class Game {
   }
   /** the list of modes with the best score at the chosen difficulty */
   modeList(on) {
-    const L = $('#m-list'), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; }; this.bests = {}; for (const [at, name] of Object.entries(PLACES)) { const s = el('section'), g = el('div', 'grid'); s.append(el('h3', '', name), g); for (const m of MODES.filter(m => m.at === at)) { const b = el('button'); b.id = 'b-m-' + m.key; b.append(el('b', '', m.name), this.bests[m.key] = el('em'), el('span', '', m.text)); g.append(b); } L.append(s); }
+    const L = $('#m-list'), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; }; this.bests = {}; for (const [at, name] of Object.entries(PLACES)) { const s = el('section'), g = el('div', 'grid'); s.append(el('h3', '', name), g); const button = (m, name) => { const b = el('button'); b.id = 'b-m-' + m.key; b.append(el('b', '', name), this.bests[m.key] = el('em'), el('span', '', m.text)); return b; }; for (const it of MENU.filter(q => q.at === at)) { if (it.modes.length < 2) { g.append(button(it.modes[0], it.name)); continue; } const card = el('div', 'kinds'); card.append(el('h4', '', it.name), ...it.modes.map(m => button(m, m.kind))); g.append(card); } L.append(s); }
     for (const m of MODES) on('#b-m-' + m.key, () => this.start(m.key)); const pick = document.querySelectorAll('#m-diff button'), show = () => { pick.forEach(b => b.setAttribute('aria-pressed', b.dataset.d === this.set.diff)); for (const m of MODES) { const v = this.set.best[bestKey(m.key, this.set.diff)]; this.bests[m.key].textContent = v ? `最高 ${v}` : ''; } }; pick.forEach(b => b.addEventListener('click', () => { this.set.diff = b.dataset.d; $('[data-set=diff]').value = b.dataset.d; this.save(); show(); })); on('#b-modes', show);
   }
   // ---------------------------------------------------------------- combat events
@@ -136,7 +136,7 @@ export class Game {
     if (this.away) { b.told = true; this.snipe.near(b.p); if (kill) this.snipe.down(s); } if (kill) this.killed(s, head ? '頭部' : '', Math.round(s.pos.distanceTo(this.player.pos)));
   }
   killed(s, how, dist) { const M = this.mod, w = this.arms.cur; if (M.leech) this.player.hp = Math.min(100, this.player.hp + M.leech); if (M.give && w.d.cap > 1 && !this.player.dead) w.ammo = Math.min(w.d.cap + w.d.plus, w.ammo + Math.min(M.give, w.d.cap >> 1)); if (M.boom && s.pos && Math.random() < M.boom) this.booms.push({ p: s.pos.clone().setY(.9), t: .22 }); this.support.kill(s, how, dist); this.stats.kills++; if (!this.plain) this.audio.play('kill', { gain: .35, vary: 0, wet: 0 }); this.hud.feed(`${s.name || '敵'}を${s.metal ? '撃墜' : '排除'} ${how} ${dist}m`.replace('  ', ' ')); this.m?.killed(s); }
-  onPlate(t, b) { if (this.away || this.m) { (this.m || this.snipe).plate(t, b); return; } const d = b.dist, q = this.time - t.born; this.range.hits++; this.stats.hits++; const head = b.p.y > .62 + .70; if (head) this.stats.heads++; const pt = Math.round((60 + d * 3) * clamp(1.5 - q * .16, .5, 1.5) * (head ? 1.5 : 1)); this.range.points += pt; this.hud.hit(true, head); this.vr.hit?.(true); this.hud.feed(`+${pt}　${Math.round(d)}m${head ? ' 頭部' : ''}`); }
+  onPlate(t, b) { this.m?.plate(t, b); }
   onHurt(n, v, owner) { this.stats.hurt = (this.stats.hurt || 0) + n; if (owner) this.hud.hurtFrom(owner.pos); this.vr.struck(v, n); this.gfx.fx.hurt = Math.min(1, this.gfx.fx.hurt + n * .022); this.vr.hurt?.(n); }
   /** k: how much of it reaches the player */
   explosion(p, k = 1, { by = '', size = 1, show = false } = {}) { // show: another player's grenade, whose wounds he reports himself
@@ -156,7 +156,7 @@ export class Game {
   menuCam(t) { const c = this.gfx.camera, a = Math.sin(t * .07) * .35; c.position.set(1.0 + a * 2.2, 1.42 + Math.sin(t * .11) * .06, 28.3); c.lookAt(-.2 + a * .3, 1.42, 20); c.fov = 42; c.updateProjectionMatrix(); c.updateMatrixWorld(); }
   flat(dt) {
     const g = this.gfx, P = this.player, A = this.arms, cam = g.camera, i = this.input.read(dt); if (P.dead) { P.update(dt, i); return; }
-    const adsW = i.ads && !P.sprint; if (this.away) { i.sprint = false; } const set = A.cur.d.plant && i.ads; if (set) Object.assign(i, { mx: 0, mz: 0, sprint: false, jump: false, crouch: true }); P.update(dt, { ...i, ads: adsW, jump: i.jump && !this.away }); A.plant(P, this.away, set && A.ads > .9 && P.ground && A.sw < 0); const dir = this.camDir(t1).clone(), far = this.away, sn = this.snipe; if (far) { sn.breath = (i.hold && !i.mz) || sn.tapT > 0; if (i.jump) sn.tapT = 4; sn.tapT = (sn.tapT || 0) - dt; if (i.range) sn.measure(P.head.clone(), dir); if (i.farP) { sn.dial(sn.zero + i.farP * 10); this.farT = .35; } else if (i.far && (this.farT -= dt) < 0) { this.farT = .05; sn.dial(sn.zero + i.far * 10); } } if (this.zooming()) { let z = A.cur.zoom; if (i.wheel) z *= 1.18 ** i.wheel; else if (i.swap) { i.swap = false; z = z >= 24.9 ? 5 : z < 9.9 ? 10 : z < 15.9 ? 16 : 25; } if (A.cur.setZoom(z, 47)) this.audio.play('sel', { gain: .25, rate: 1.9, vary: .1 }); } const aimed = far && A.ads > .6 && (sn.scoped(A.cur) || this.mode === 'defend') ? sn.bore(dir, A.cur) : dir; const wall = this.level.ray(P.head, dir, .62);
+    const adsW = i.ads && !P.sprint; if (this.away) { i.sprint = false; } const set = A.cur.d.plant && i.ads; if (set) Object.assign(i, { mx: 0, mz: 0, sprint: false, jump: false, crouch: true }); P.update(dt, { ...i, ads: adsW, jump: i.jump && !this.away }); A.plant(P, this.away, set && A.ads > .9 && P.ground && A.sw < 0); const dir = this.camDir(t1).clone(), far = this.away, sn = this.snipe; if (far) { sn.breath = (i.hold && !i.mz) || sn.tapT > 0; if (i.jump) sn.tapT = 4; sn.tapT = (sn.tapT || 0) - dt; if (i.range) sn.measure(P.head.clone(), dir); if (i.farP) { sn.dial(sn.zero + i.farP * 10); this.farT = .35; } else if (i.far && (this.farT -= dt) < 0) { this.farT = .05; sn.dial(sn.zero + i.far * 10); } } if (this.zooming()) { let z = A.cur.zoom; if (i.wheel) z *= 1.18 ** i.wheel; else if (i.swap) { i.swap = false; z = z >= 24.9 ? 5 : z < 9.9 ? 10 : z < 15.9 ? 16 : 25; } if (A.cur.setZoom(z, 47)) this.audio.play('sel', { gain: .25, rate: 1.9, vary: .1 }); } const aimed = far && A.ads > .6 && (sn.scoped(A.cur) || !this.m.scope) ? sn.bore(dir, A.cur) : dir; const wall = this.level.ray(P.head, dir, .62);
     if (i.call) this.support.call(P.head, dir); if (this.m?.cards) { const q = i.one ? 0 : i.two ? 1 : i.three ? 2 : -1; if (q >= 0) this.m.choose(q); i.one = i.two = false; } if (i.reload) A.startReload(); if (i.one) A.select(A.pri); if (i.two) A.select(A.sec); if (i.swap) A.select(A.other); if (i.mode && A.cur.d.sel) { A.cur.auto = !A.cur.auto; this.audio.play('sel', { vary: 0 }); } if (i.torch && !this.m?.use?.()) this.rail();
     if (i.nade && A.nades > 0 && A.nade < 0 && A.rel < 0 && A.sw < 0) { A.nade = 0; A.nades--; this.throwT = .50; this.audio.play('pin'); } if (this.throwT > 0 && (this.throwT -= dt) <= 0) { this.audio.play('throw', { gain: .8 }); const o = P.head.clone().addScaledVector(dir, .45); if (this.level.blocked(P.head, o)) o.copy(P.head); this.nades.throw(o, dir.clone().multiplyScalar(15.5).add(V(0, 3.2, 0)).addScaledVector(P.vel, .7)); }
     if (i.press || i.fire) { if (P.sprint) P.sprint = false; if (i.press) A.interrupt(); if (A.tryFire(i.press, i.fire, P.head, aimed, this.spread())) this.fired(); else if (i.press && (A.cur.ammo === 0 || A.cur.idle) && (A.cur.reserve > 0 || A.cur.idle) && A.rel < 0) setTimeout(() => this.state === 'play' && A.startReload(), 180); }
@@ -180,7 +180,7 @@ export class Game {
   tick(ms, frame) { if (!this.vr.on && !this.rate.open(ms)) return; const t0 = performance.now(), dt = clamp((ms - this.last) / 1000, .0005, .1); this.last = ms; this.step(Math.min(dt, .05), frame); this.perfTick(dt, performance.now() - t0); }
   step(real, frame) {
     const g = this.gfx; this.frame++; const play = this.state === 'play', dt = real * (play ? this.pace : 1), held = !!this.m?.versus && this.state === 'pause', live = play || held; /* a match between people does not stop for one player */ if (play) this.lingerT -= real; this.clock = (this.clock || 0) + real; this.vr.begin(real, frame);
-    if (live) { this.time += dt; if (!this.player.dead) this.stats.time += dt; if (held) { if (!this.vr.on) this.player.update(dt, { mx: 0, mz: 0, dx: 0, dy: 0, crouch: this.player.crouched, lean: 0 }); } else if (this.m?.pilot) { if (this.vr.on) this.vr.pilot(dt); else this.pilot(dt); } else if (this.vr.on) this.vr.play(dt); else this.flat(dt); this.m?.frame(dt); if (this.away) this.snipe.update(dt); this.level && this.enemies.forEach(e => e.update(dt)); this.ball.update(dt, this); this.nades.update(dt, this); if (this.m) { this.gas.update(dt); this.support.update(dt); for (let i = this.booms.length - 1; i >= 0; i--) { const b = this.booms[i]; if ((b.t -= dt) < 0) { this.booms.splice(i, 1); this.fx.burst(b.p); this.explosion(b.p, 0, { by: 'perk', size: .55 }); } } } }
+    if (live) { this.time += dt; if (!this.player.dead) this.stats.time += dt; if (held) { if (!this.vr.on) this.player.update(dt, { mx: 0, mz: 0, dx: 0, dy: 0, crouch: this.player.crouched, lean: 0 }); } else if (this.m?.pilot) { if (this.vr.on) this.vr.pilot(dt); else this.pilot(dt); } else if (this.vr.on) this.vr.play(dt); else this.flat(dt); this.m?.frame(dt); this.level && this.enemies.forEach(e => e.update(dt)); this.ball.update(dt, this); this.nades.update(dt, this); if (this.m) { this.gas.update(dt); this.support.update(dt); for (let i = this.booms.length - 1; i >= 0; i--) { const b = this.booms[i]; if ((b.t -= dt) < 0) { this.booms.splice(i, 1); this.fx.burst(b.p); this.explosion(b.p, 0, { by: 'perk', size: .55 }); } } } }
     else if (this.state === 'custom') this.custom.update(real);
     else if (this.state === 'menu' || this.state === 'lobby') { if (!this.vr.on) this.menuCam(this.clock); this.extras.forEach((s, i) => { s.update(real); s.turn = 0; }); }
     if (this.state !== 'play') { this.gfx.scope.on = false; if (this.arms.spot) this.arms.spot.visible = false; }

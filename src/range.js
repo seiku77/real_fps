@@ -1,6 +1,7 @@
 // Practice mode: knock-down steel silhouettes scattered through the yard.
 import * as THREE from 'three';
 import { patchDyn, ambUniform } from './gfx.js';
+import { Mode, fmt } from './mode.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export function plateGeometry() { // IPSC-like outline, 0 = hinge at the bottom
@@ -26,8 +27,19 @@ export class Range {
     for (const [a, b] of [[9, 14], [9, 16], [14, 22], [16, 24], [22, 31], [24, 34], [32, 44], [34, 50], [44, 62]]) for (let k = 0; k < 900; k++) { const c = L.cellPos(L.freeCells[R() * L.freeCells.length | 0]), d = Math.hypot(c.x - eye.x, c.z - eye.z); if (d < a || d > b || picks.some(p => p.distanceTo(c) < 3)) continue; if (L.blocked(eye, V(c.x, .8, c.z)) || L.blocked(eye, V(c.x - .25, 1.3, c.z)) || L.blocked(eye, V(c.x + .25, 1.3, c.z))) continue; picks.push(c); break; }
     this.t = picks.map(p => new Target(game, p, Math.atan2(eye.x - p.x, eye.z - p.z), geo)); this.show(false);
   }
-  show(v) { this.on = v; if (!v && !this.game.away) this.game.ball.targets = []; this.t.forEach(t => { t.g.visible = v; t.up = false; }); if (v) this.game.ball.targets = this.t; }
+  show(v) { this.on = v; this.t.forEach(t => { t.g.visible = v; t.up = false; }); this.game.ball.targets = v ? this.t : []; }
   start() { this.show(true); this.time = 90; this.hits = 0; this.points = 0; this.wait = 3; this.live = 0; this.best = 0; this.lastUp = null; }
   raise() { const c = this.t.filter(t => !t.up && t !== this.lastUp); if (!c.length) return; const t = c[Math.random() * c.length | 0]; t.up = true; t.v = 0; t.born = this.game.time; this.lastUp = t; }
-  update(dt) { for (const t of this.t) if (this.on) t.anim(dt); if (this.game.mode !== 'range' || this.game.state !== 'play') return; if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) this.game.audio.play('beep', { vary: 0, gain: .8 }); return; } this.time -= dt; if (this.t.filter(t => t.up).length < 3 && (this.live -= dt) < 0) { this.live = .35; this.raise(); } if (this.time <= 0) { this.time = 0; this.game.finish(true); } }
+  update(dt) { if (this.on) for (const t of this.t) t.anim(dt); }
+}
+/** ninety seconds of plates that stand up and go down again */
+export class Drill extends Mode {
+  get aid() { return false; } get gas() { return false; } get tally() { return false; } get chime() { return true; }
+  begin() { const g = this.g; g.range.start(); for (const w of Object.values(g.arms.w)) w.reserve = w.d.long ? 600 : 200; g.hud.msg('射撃訓練', '90秒間、立ち上がる鋼板を撃ち倒してください'); }
+  update(dt) { const g = this.g, R = g.range; if (R.wait > 0) { R.wait -= dt; if (R.wait <= 0) g.audio.play('beep', { vary: 0, gain: .8 }); return; } R.time -= dt; if (R.t.filter(t => t.up).length < 3 && (R.live -= dt) < 0) { R.live = .35; R.raise(); } if (R.time <= 0) { R.time = 0; g.finish(true); } }
+  plate(t, b) { const g = this.g, R = g.range, d = b.dist, q = g.time - t.born; R.hits++; g.stats.hits++; const head = b.p.y > .62 + .70; if (head) g.stats.heads++; const pt = Math.round((60 + d * 3) * Math.min(1.5, Math.max(.5, 1.5 - q * .16)) * (head ? 1.5 : 1)); R.points += pt; g.hud.hit(true, head); g.vr.hit?.(true); g.hud.feed(`+${pt}　${Math.round(d)}m${head ? ' 頭部' : ''}`); }
+  end() { this.g.range.show(false); }
+  status() { const R = this.g.range; return [R.wait > 0 ? '準備' : fmt(R.time), `命中 ${R.hits}　得点 ${R.points}`]; }
+  watch() { const R = this.g.range; return [R.wait > 0 ? '準備' : Math.ceil(R.time) + '秒', '']; }
+  result(win, acc) { const g = this.g, R = g.range; return { title: '訓練終了', score: R.points, rows: [['得点', R.points], ['命中', R.hits + '枚'], ['命中率', acc + '%'], ['頭部命中', g.stats.heads]] }; }
 }

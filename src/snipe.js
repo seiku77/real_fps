@@ -5,8 +5,9 @@ import { Enemy, DIFF } from './enemy.js';
 import { solve } from './weapons.js';
 import { Target, plateGeometry } from './range.js';
 import { MAIN, SCOPE } from './field.js';
+import { Mode } from './mode.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), { clamp } = THREE.MathUtils, t1 = V(), t2 = V(), t3 = V(), UP = V(0, 1, 0), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), pick = a => a[Math.random() * a.length | 0], f1 = (v, n = 1) => Math.abs(v).toFixed(n);
-export const AWAY = new Set(['snipe', 'long', 'duel', 'defend']), POST = V(0, 36, -.62);
+const POST = V(0, 36, -.62);
 const WIND = { easy: [.3, 1.2], normal: [1.2, 3.6], hard: [3, 7] }, SHOT = { easy: { err: 1.5, wait: 1.5, dmg: 26 }, normal: { err: 1, wait: 1, dmg: 40 }, hard: { err: .65, wait: .7, dmg: 58 } };
 // at / route: metres to the right of and away from the hide. up: height of the floor above the ground. back: where a marksman steps out of sight. face: compass-like direction, 0 = towards the hide
 const STAGES = [
@@ -83,9 +84,8 @@ export class Snipe {
     const at = [[-70, 208, 6], [108, 293, 6.5], [-6, 405, 8], [-57, 733, 8], [8, 90, 3.4], [-28, 712, 5]]; this.fc = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.7, 1.0, 14, 5).translate(.85, -.5, 0), cloth, at.length); const p = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .05, 1, 8).translate(0, .5, 0), pole, at.length); this.fa = at.map(([x, y, h], i) => { const b = V(x, L.h(x, -y) - .1, -y); p.setMatrixAt(i, new THREE.Matrix4().makeTranslation(b).scale(V(1, h, 1))); return b.setY(b.y + h - .05); }); for (const m of [this.fc, p]) { m.frustumCulled = false; L.group.add(m); }
   }
   setWind(v, a) { this.w0.set(Math.sin(a) * v, 0, Math.cos(a) * v); }
-  start(mode) {
+  reset() {
     const g = this.g; this.clear(); this.zero = 200; this.range = 0; this.air = 1; this.points = 0; this.hot = false; this.gap = 2.5; this.stage = 0; this.t0 = 0; const [a, b] = WIND[g.set.diff]; this.setWind(rnd(a, b), (Math.random() < .5 ? 1 : -1) * rnd(1.0, 2.1)); this.wind.copy(this.w0); g.wind = this.wind;
-    this.ST = mode === 'duel' ? duels() : STAGES; if (mode === 'defend') { this.time = 0; this.wave = 0; this.todo = 0; this.left = 5; this.wt = 5; this.lanes ??= this.climb(); this.zero = 150; g.hud.msg('防衛線', '敵を陣地に近づけないでください。5人に突破されると終わりです', 5); g.audio.play('radio*', { gain: .5, vary: 0 }); } else if (mode === 'duel') { this.time = { easy: 300, normal: 220, hard: 170 }[g.set.diff]; this.hot = true; g.hud.msg('狙撃手対決', 'レンズの反射を探し、撃たれる前に撃ってください', 4); g.audio.play('radio*', { gain: .5, vary: 0 }); } else if (mode === 'long') { this.time = 180; this.wait = 3; this.hits = 0; this.steel(); g.ball.targets = this.t; this.t.forEach(t => { t.g.visible = true; t.up = true; t.a = 0; t.born = 0; t.anim(1); }); g.hud.msg('長距離射場', '200mから800mの鋼板。3分間', 4); } else { this.time = { easy: 420, normal: 300, hard: 240 }[g.set.diff]; g.hud.msg('狙撃任務', '谷の敵を、4つの地点の順に排除してください', 3); g.audio.play('radio*', { gain: .5, vary: 0 }); }
   }
   /** ways up the slope that start out of sight and lead past the trees */
   climb() {
@@ -126,10 +126,8 @@ export class Snipe {
   near(p) { this.hot = true; for (const e of this.marks) { const d = e.pos.distanceTo(p); if (!e.dead && d < 34) { e.alarm(rnd(.25, .7) + d * .02); if (d < 5) e.supp = Math.min(1, e.supp + .6); } } }
   down(e) { const d = Math.round(e.pos.distanceTo(POST)); this.points += d + (e.o.boss ? 1000 : e.o.sn ? 400 : 0); for (const o of this.marks) if (!o.dead && o.pos.distanceTo(e.pos) < 45) o.alarm(rnd(.8, 2.6)); }
   plate(t, b) { const g = this.g, h = (b.p.y - t.pos.y) / t.k > 1.32, pt = Math.round(t.d * t.d / 400 * (h ? 1.5 : 1)); this.points += pt; this.hits++; g.stats.hits++; if (h) g.stats.heads++; t.back = 2.6; g.hud.hit(true, h); g.vr.hit?.(true); g.hud.feed(`+${pt}　${t.d}m${h ? ' 頭部' : ''}`); }
-  status() { if (this.g.mode === 'defend') return [this.wave ? `第${this.wave}波 / ${RUSH.length}` : '接敵準備', this.wave ? `残敵 ${this.todo + this.marks.filter(e => !e.dead).length}　突破 ${5 - this.left} / 5` : '']; const m = Math.max(0, Math.ceil(this.time)), t = `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`; if (this.g.mode === 'long') return [this.wait > 0 ? '準備' : t, `命中 ${this.hits}　得点 ${this.points}`]; const S = this.ST[Math.max(0, this.stage - 1)]; return [`${S.name}　${t}`, this.stage ? `残敵 ${this.marks.filter(e => !e.dead).length}　約${S.dist}m` : '']; }
-  rows(acc) { const s = this.g.stats, l = this.g.mode === 'long'; return this.g.mode === 'defend' ? [['到達', `第${this.wave}波 / ${RUSH.length}`], ['突破された数', 5 - this.left], ['撃破', s.kills], ['命中率', acc + '%'], ['頭部命中', s.heads]] : l ? [['得点', this.points], ['命中', this.hits + '枚'], ['命中率', acc + '%'], ['頭部命中', s.heads]] : [['到達', `${this.ST[Math.max(0, this.stage - 1)].name}（${this.stage} / ${this.ST.length}）`], ['撃破', s.kills], ['命中率', acc + '%'], ['頭部命中', s.heads], ['残り時間', this.status()[0].split('　')[1]]]; }
   next() {
-    const g = this.g; if (this.stage >= this.ST.length) { this.points += 1500 + Math.round(this.time * 5); g.finish(true); return; } const S = this.ST[this.stage++]; g.enemies.filter(e => e.dead).forEach(e => e.remove()); g.enemies = g.enemies.filter(e => !e.dead); this.time += S.add; if (this.stage > 1) g.resupply(); this.hot = g.mode === 'duel'; this.t0 = g.stats.time; this.marks = S.who.map(o => new Mark(g, o, this)); g.enemies.push(...this.marks); this.gap = -1; g.hud.msg(S.name, S.say, 6); g.audio.play('radio*', { gain: .45, vary: 0 });
+    const g = this.g; if (this.stage >= this.ST.length) { this.points += 1500 + Math.round(this.time * 5); g.finish(true); return; } const S = this.ST[this.stage++]; g.enemies.filter(e => e.dead).forEach(e => e.remove()); g.enemies = g.enemies.filter(e => !e.dead); this.time += S.add; if (this.stage > 1) g.resupply(); this.hot = g.m.duel; this.t0 = g.stats.time; this.marks = S.who.map(o => new Mark(g, o, this)); g.enemies.push(...this.marks); this.gap = -1; g.hud.msg(S.name, S.say, 6); g.audio.play('radio*', { gain: .45, vary: 0 });
   }
   // ---------------------------------------------------------------- every frame
   update(dt) {
@@ -137,12 +135,7 @@ export class Snipe {
     // holding the breath steadies the rifle for a few seconds
     const h = this.breath && this.air > 0 && !this.puff && !P.dead; this.hold += ((h ? 1 : 0) - this.hold) * (1 - Math.exp(-dt * 6)); this.air = clamp(this.air + (h ? -dt / 6 : dt / 4), 0, 1); if (this.air <= 0) this.puff = true; else if (this.air > .45) this.puff = false; P.sway = (.44 + (1 - this.air) * .55) * (1 - this.hold * .9); const w = g.arms.cur;
     if (this.easy && !g.vr.on && g.arms.ads > .5 && this.scoped(w) && g.frame % 6 === 0) { const c = g.gfx.camera; this.measure(t1.setFromMatrixPosition(c.matrixWorld).clone(), c.getWorldDirection(V()), true); }
-    if (P.dead) return; if (g.mode === 'defend') { this.front(dt); this.tags(P, true); return; } const long = g.mode === 'long', duel = g.mode === 'duel'; if (long && this.wait > 0) { if ((this.wait -= dt) <= 0) g.audio.play('beep', { vary: 0, gain: .8 }); return; }
-    if (long || this.gap < 0) this.time -= dt; if (this.time <= 0) { this.time = 0; if (!long) this.late = true; g.finish(long); return; }
-    if (long) { for (const t of this.t) if (!t.up && (t.back -= dt) < 0) { t.up = true; t.v = 0; } for (const t of this.t) t.anim(dt); return; }
-    const alive = this.marks.filter(e => !e.dead); if (this.gap < 0 && this.stage && (!alive.length || this.marks.some(e => e.o.boss && e.dead))) { const last = this.stage >= this.ST.length; this.gap = 4; g.hud.msg(duel ? last ? '最後の狙撃手を排除' : `${this.stage}人目を排除` : last ? '指揮官を排除' : `${this.ST[this.stage - 1].name}を制圧`, last ? '任務完了' : duel ? '次の相手が動き出します' : '次の地点へ', 3.4); } if (this.gap > 0 && (this.gap -= dt) <= 0) { this.gap = 0; this.next(); }
-    let n = 0; for (const e of this.marks) if (!e.dead && e.glint && n < 2) { const s = this.gl[n++]; s.visible = true; e.eye(s.position).addScaledVector(t1.subVectors(P.head, s.position).normalize(), .7); const f = .55 + .45 * Math.sin(T * 9 + e.pos.x); s.material.color.setRGB(26 * f, 25 * f, 21 * f); const k = e.pos.distanceTo(P.head) * .0046 * (.8 + .3 * f); s.scale.setScalar(k); s.children[0].scale.setScalar(.42 / k); } for (; n < 2; n++) this.gl[n].visible = false;
-    this.tags(P, !this.hard && (!duel || this.easy));
+    if (!P.dead) g.m.step(dt);
   }
   /** small arrows over the opponents */
   tags(P, on) {
@@ -150,3 +143,62 @@ export class Snipe {
   }
 }
 const t5 = new THREE.Matrix4();
+
+/** shooting from the hide: the four modes of the valley share the rifle, the wind and the glasses kept in Snipe */
+class Hide extends Mode {
+  static far = true; static valley = true;
+  get far() { return true; } get scope() { return true; } get aid() { return false; } get gas() { return false; } get tally() { return false; }
+  get s() { return this.g.snipe; }
+  begin() { const g = this.g, P = g.player; P.pos.copy(POST); P.yaw = 0; P.head.copy(POST).setY(POST.y + 1.66); g.arm(); if (g.vr.on) g.vr.turned(); this.s.reset(); }
+  frame(dt) { this.t += dt; this.s.update(dt); }
+  plate(t, b) { this.s.plate(t, b); }
+  watch() { return [this.status()[0], '']; }
+  /** the points for the men or plates, and for hits to the head */
+  result(win, acc) { const g = this.g; return { title: win ? '任務完了' : g.player.dead ? '戦死' : '時間切れ', score: this.s.points + g.stats.heads * 100, rows: this.rows(acc) }; }
+}
+const clock = t => { const m = Math.max(0, Math.ceil(t)); return `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`; };
+
+/** four places farther and farther away, one after another */
+export class Mission extends Hide {
+  get duel() { return false; }
+  begin() { super.begin(); this.s.ST = STAGES; this.s.time = { easy: 420, normal: 300, hard: 240 }[this.g.set.diff]; this.radioIn('狙撃任務', '谷の敵を、4つの地点の順に排除してください', 3); }
+  radioIn(a, b, t) { this.g.hud.msg(a, b, t); this.g.audio.play('radio*', { gain: .5, vary: 0 }); }
+  step(dt) {
+    const g = this.g, S = this.s, P = g.player, T = g.time, duel = this.duel;
+    if (S.gap < 0) S.time -= dt; if (S.time <= 0) { S.time = 0; g.finish(false); return; }
+    const alive = S.marks.filter(e => !e.dead); if (S.gap < 0 && S.stage && (!alive.length || S.marks.some(e => e.o.boss && e.dead))) { const last = S.stage >= S.ST.length; S.gap = 4; g.hud.msg(duel ? last ? '最後の狙撃手を排除' : `${S.stage}人目を排除` : last ? '指揮官を排除' : `${S.ST[S.stage - 1].name}を制圧`, last ? '任務完了' : duel ? '次の相手が動き出します' : '次の地点へ', 3.4); } if (S.gap > 0 && (S.gap -= dt) <= 0) { S.gap = 0; S.next(); }
+    let n = 0; for (const e of S.marks) if (!e.dead && e.glint && n < 2) { const s = S.gl[n++]; s.visible = true; e.eye(s.position).addScaledVector(t1.subVectors(P.head, s.position).normalize(), .7); const f = .55 + .45 * Math.sin(T * 9 + e.pos.x); s.material.color.setRGB(26 * f, 25 * f, 21 * f); const k = e.pos.distanceTo(P.head) * .0046 * (.8 + .3 * f); s.scale.setScalar(k); s.children[0].scale.setScalar(.42 / k); } for (; n < 2; n++) S.gl[n].visible = false;
+    S.tags(P, !S.hard && (!duel || S.easy));
+  }
+  status() { const S = this.s, at = S.ST[Math.max(0, S.stage - 1)]; return [`${at.name}　${clock(S.time)}`, S.stage ? `残敵 ${S.marks.filter(e => !e.dead).length}　約${at.dist}m` : '']; }
+  rows(acc) { const S = this.s, s = this.g.stats; return [['到達', `${S.ST[Math.max(0, S.stage - 1)].name}（${S.stage} / ${S.ST.length}）`], ['撃破', s.kills], ['命中率', acc + '%'], ['頭部命中', s.heads], ['残り時間', clock(S.time)]]; }
+}
+
+/** one marksman against another, five times */
+export class Duel extends Mission {
+  get duel() { return true; }
+  begin() { Hide.prototype.begin.call(this); const S = this.s; S.ST = duels(); S.time = { easy: 300, normal: 220, hard: 170 }[this.g.set.diff]; S.hot = true; this.radioIn('狙撃手対決', 'レンズの反射を探し、撃たれる前に撃ってください', 4); }
+}
+
+/** the slope below the hide, held against five rushes */
+export class Hold extends Hide {
+  get scope() { return false; }
+  begin() { super.begin(); const S = this.s, g = this.g; S.time = 0; S.wave = 0; S.todo = 0; S.left = 5; S.wt = 5; S.lanes ??= S.climb(); S.zero = 150; g.hud.msg('防衛線', '敵を陣地に近づけないでください。5人に突破されると終わりです', 5); g.audio.play('radio*', { gain: .5, vary: 0 }); }
+  step(dt) { this.s.front(dt); this.s.tags(this.g.player, true); }
+  status() { const S = this.s; return [S.wave ? `第${S.wave}波 / ${RUSH.length}` : '接敵準備', S.wave ? `残敵 ${S.todo + S.marks.filter(e => !e.dead).length}　突破 ${5 - S.left} / 5` : '']; }
+  result(win, acc) { const r = super.result(win, acc); if (!win && !this.g.player.dead) r.title = '防衛線を突破された'; return r; }
+  rows(acc) { const S = this.s, s = this.g.stats; return [['到達', `第${S.wave}波 / ${RUSH.length}`], ['突破された数', 5 - S.left], ['撃破', s.kills], ['命中率', acc + '%'], ['頭部命中', s.heads]]; }
+}
+
+/** steel out to 800 m for three minutes */
+export class LongRange extends Hide {
+  get chime() { return true; }
+  begin() { super.begin(); const S = this.s, g = this.g; S.time = 180; S.wait = 3; S.hits = 0; S.steel(); g.ball.targets = S.t; S.t.forEach(t => { t.g.visible = true; t.up = true; t.a = 0; t.born = 0; t.anim(1); }); g.hud.msg('長距離射場', '200mから800mの鋼板。3分間', 4); }
+  step(dt) {
+    const g = this.g, S = this.s; if (S.wait > 0) { if ((S.wait -= dt) <= 0) g.audio.play('beep', { vary: 0, gain: .8 }); return; }
+    S.time -= dt; if (S.time <= 0) { S.time = 0; g.finish(true); return; } for (const t of S.t) if (!t.up && (t.back -= dt) < 0) { t.up = true; t.v = 0; } for (const t of S.t) t.anim(dt);
+  }
+  status() { const S = this.s; return [S.wait > 0 ? '準備' : clock(S.time), `命中 ${S.hits}　得点 ${S.points}`]; }
+  result(win, acc) { return { title: '訓練終了', score: this.s.points, rows: this.rows(acc) }; }
+  rows(acc) { const S = this.s; return [['得点', S.points], ['命中', S.hits + '枚'], ['命中率', acc + '%'], ['頭部命中', this.g.stats.heads]]; }
+}

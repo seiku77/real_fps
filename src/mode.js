@@ -21,8 +21,14 @@ export class Mode {
   constructor(g) { this.g = g; this.marks = []; this.things = []; this.fires = []; this.lamps = []; this.t = 0; }
   /** help over the radio, and gas cylinders in the yard */
   get aid() { return true; } get gas() { return true; }
+  /** kills fill the gauge and count towards the service record */
+  get tally() { return true; }
+  /** shot from the hide in the valley; with the long magnified rifle handed out; a signal when it is over */
+  get far() { return false; } get scope() { return false; } get chime() { return false; }
   // what the game asks a mode
   begin() {} update() {} killed() {} plate() {} result(win) { return { title: win ? '任務完了' : '戦死', score: 0, rows: [] }; } status() { return ['', '']; }
+  /** what the wrist display of the headset shows */
+  watch() { return this.status(); }
   // tools shared by the modes
   mark(text, p, h = 2.2) { const m = new Mark(this.g, text); m.at.set(p.x, p.y + h, p.z); this.marks.push(m); return m; }
   add(o) { this.g.gfx.scene.add(o); this.things.push(o); return o; }

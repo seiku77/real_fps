@@ -5,7 +5,8 @@ import { Runner, Guard, DIFF } from './enemy.js';
 import { V, rnd, fmt, mix, by, common, Mode, Waves } from './mode.js';
 import { Fpv, Swarm } from './drone.js';
 import { Sortie } from './sorties.js';
-import { Target, plateGeometry } from './range.js';
+import { Target, plateGeometry, Drill } from './range.js';
+import { Mission, Duel, Hold, LongRange } from './snipe.js';
 import { SPAWN } from './player.js';
 import { DEFS } from './weapons.js';
 import { Gauntlet } from './perks.js';
@@ -139,30 +140,33 @@ class Course extends Mode {
   end() { this.g.ball.targets = []; }
 }
 
-/** order of the menu. at: yard | night | valley; the valley modes are run by snipe.js, the range by range.js */
+/** order of the menu. at: yard | night | valley; the valley modes are in snipe.js, the timed plates in range.js */
 export const MODES = [
-  { key: 'ops', name: '作戦', at: 'yard', text: '敵部隊の6つの波を、すべて退ける', cls: Ops },
+  { key: 'ops', name: '作戦', at: 'yard', text: '敵部隊の6つの波を、すべて退ける', cls: Ops, group: 'ops', kind: '6つの波' },
   { key: 'perk', name: '連戦', at: 'yard', text: '波を退けるたびに強化を1つ選ぶ。5波ごとに指揮官が来る', cls: Gauntlet },
   { key: 'dom', name: '拠点制圧', at: 'yard', text: '3つの地点を同時に確保する。敵は取り返しに来る', cls: Control },
   { key: 'bomb', name: '爆弾解除', at: 'yard', text: '時間内に3個の爆弾を探し、守りながら解除する', cls: Bombs },
   { key: 'gun', name: 'ガンゲーム', at: 'yard', text: '倒すたびに武器が変わる。20種すべてを使い切る', cls: GunGame },
-  { key: 'surv', name: 'サバイバル', at: 'yard', text: '終わりのない波。どこまで耐えられるか', cls: Survive },
-  { key: 'real', name: '実戦', at: 'yard', text: '画面表示も自動回復もなし。互いに数発で倒れる', cls: Real },
+  { key: 'surv', name: 'サバイバル', at: 'yard', text: '終わりのない波。どこまで耐えられるか', cls: Survive, group: 'ops', kind: '終わりなし' },
+  { key: 'real', name: '実戦', at: 'yard', text: '画面表示も自動回復もなし。互いに数発で倒れる', cls: Real, group: 'ops', kind: '実戦' },
   { key: 'stealth', name: '夜間潜入', at: 'night', text: '見張りの灯りを避け、指揮官だけを倒して戻る', cls: Stealth },
   { key: 'horde', name: '感染者の夜', at: 'night', text: '暗闇から走って来る群れを、近づかれる前に倒す', cls: Horde },
-  { key: 'snipe', name: '狙撃任務', at: 'valley', text: '215mから730m先の4つの拠点を順に制圧する' },
-  { key: 'duel', name: '狙撃手対決', at: 'valley', text: '隠れた敵の狙撃手と、撃たれる前に撃つ1対1' },
-  { key: 'defend', name: '防衛線', at: 'valley', text: '斜面を攻め上がる敵を、陣地にたどり着く前に止める' },
-  { key: 'fpv', name: 'FPVドローン', at: 'drone', text: 'FPVドローンを操縦し、進んで来る車列と拠点に突入する', cls: Fpv },
-  { key: 'sortie', name: 'FPV出撃命令', at: 'drone', text: '10種の任務から無作為に3つ。待ち伏せ、投下、偵察機の迎撃など、毎回変わる命令を果たす', cls: Sortie },
+  { key: 'snipe', name: '狙撃任務', at: 'valley', text: '215mから730m先の4つの拠点を順に制圧する', cls: Mission },
+  { key: 'duel', name: '狙撃手対決', at: 'valley', text: '隠れた敵の狙撃手と、撃たれる前に撃つ1対1', cls: Duel },
+  { key: 'defend', name: '防衛線', at: 'valley', text: '斜面を攻め上がる敵を、陣地にたどり着く前に止める', cls: Hold },
+  { key: 'fpv', name: 'FPVドローン', at: 'drone', text: 'FPVドローンを操縦し、進んで来る車列と拠点に突入する', cls: Fpv, group: 'fpv', kind: '車列の阻止' },
+  { key: 'sortie', name: 'FPV出撃命令', at: 'drone', text: '10種の任務から無作為に3つ。待ち伏せ、投下、偵察機の迎撃など、毎回変わる命令を果たす', cls: Sortie, group: 'fpv', kind: '出撃命令' },
   { key: 'swarm', name: 'ドローン迎撃', at: 'drone', text: '頭上から襲って来るFPVと投下型ドローンを撃ち落とす', cls: Swarm },
   { key: 'free', name: '試し撃ち場', at: 'range', text: '全20種の銃を手に取り、紙の的で当たり方を確かめる。時間も弾も無制限', cls: Tryout },
-  { key: 'range', name: '射撃訓練', at: 'range', text: '90秒間、立ち上がる鋼板を撃つ' },
-  { key: 'run', name: '突入訓練', at: 'range', text: '敷地を駆け抜け、9地点の鋼板を最速で倒す', cls: Course },
-  { key: 'long', name: '長距離射場', at: 'range', text: '200mから800mの鋼板を3分間撃つ' },
+  { key: 'range', name: '射撃訓練', at: 'range', text: '90秒間、立ち上がる鋼板を撃つ', cls: Drill, group: 'range', kind: '工場　90秒', flat: true },
+  { key: 'run', name: '突入訓練', at: 'range', text: '敷地を駆け抜け、9地点の鋼板を最速で倒す', cls: Course, flat: true },
+  { key: 'long', name: '長距離射場', at: 'range', text: '200mから800mの鋼板を3分間撃つ', cls: LongRange, group: 'range', kind: '長距離　3分' },
 ];
 export const PLACES = { yard: '工場', night: '夜の工場', valley: '谷', drone: 'ドローン戦', range: '訓練' };
+const GROUPS = { ops: '作戦', fpv: 'FPVドローン', range: '射撃訓練' };
+/** what the menus show: a mode alone, or modes of one kind under one name. It stands where its first mode does */
+export const MENU = MODES.reduce((list, m) => { const at = m.group && list.find(q => q.group === m.group); if (at) at.modes.push(m); else list.push({ group: m.group, name: GROUPS[m.group] || m.name, at: m.at, modes: [m] }); return list; }, []);
 export const modeOf = k => MODES.find(m => m.key === k);
-export const bestKey = (k, diff) => k === 'range' || k === 'run' ? k : `${k}_${diff}`;
+export const bestKey = (k, diff) => modeOf(k)?.flat ? k : `${k}_${diff}`;
 export const rules = k => modeOf(k)?.cls;
 export const isNight = k => modeOf(k)?.at === 'night';
